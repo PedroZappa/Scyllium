@@ -32,13 +32,23 @@ check procedure.
       chunking, placement, deletion and a support query.
 - [x] Unit-test encoding, chunking and capability heuristics.
 - [x] Provide a safe emission driver that refuses non-terminal stdout.
-- [ ] Verify visual output in Kitty on Linux and macOS.
-- [ ] Verify visual output in Ghostty 1.4+ on Linux and macOS.
+- [x] Verify visual output in Kitty on macOS. Kitty 0.51.1, Darwin arm64;
+      operator-confirmed `all_passed: true` in
+      `target/visual-check-kitty-20261204T170836Z.json`.
+- [ ] Verify visual output in Kitty on Linux.
+- [x] Verify visual output in Ghostty 1.4+ on macOS. Ghostty 1.4.0, Darwin
+      arm64; operator-confirmed `all_passed: true` in
+      `target/visual-check-ghostty-20261204T170750Z.json`.
+- [ ] Verify visual output in Ghostty 1.4+ on Linux.
 - [ ] Verify image reuse, placement reuse and update overhead in a real terminal.
 - [ ] Verify tmux passthrough and non-supporting-terminal fallback.
 
 Exit criterion: continuous updates work in both target terminals without
 leaking stale images, or a documented alternative is selected.
+
+Operator evidence required: `target/visual-check-kitty-<timestamp>.json` from
+macOS and Linux (and the Ghostty equivalent). The agent cannot observe terminal
+rendering and must not mark these items complete without the returned report.
 
 ### 0.2 CPU rasterization
 

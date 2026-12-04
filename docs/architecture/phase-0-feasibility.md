@@ -60,12 +60,31 @@ passthrough wrapping. 13 tests pass. The driver refuses to write escape codes
 to non-terminal stdout by default.
 
 The local dry run detected Ghostty (via `GHOSTTY_RESOURCES_DIR`) and tmux, and
-produced a well-formed support query. **No image has been visually confirmed
-in a terminal yet.**
+produced a well-formed support query. The driver now supports `--delay` for
+operator-paced animation, and
+`scripts/verify-terminal-graphics.sh` provides an operator-run visual check
+that records pass/fail answers in `target/visual-check-<terminal>-<timestamp>.json`.
+Its non-TTY guard was verified locally (exit 2, no escapes emitted).
+**Operator visual checks passed on macOS in both target terminals.** Reports:
+`target/visual-check-kitty-20261204T170836Z.json` and
+`target/visual-check-ghostty-20261204T170750Z.json`. Both report
+`gradient_visible`, `updates_clean`, `cleanup_clean` and `terminal_usable` as
+`true`, with `all_passed: true`. The check used five frames with a reused image
+ID (77), operator-paced at 800 ms, and the script echoed each answer back and
+asked for confirmation before writing the report. Earlier reports from the same
+date were discarded because the script did not echo answers and the operator
+disputed the recorded values. The emitted APC bytes were captured locally and
+decode to the expected RGBA8 gradient.
+
+This demonstrates direct APC transmission, continuous updates and cleanup on
+**macOS only**. Linux remains untested, and placement reuse, resize and tmux
+are separate open checks.
 
 ### Unverified / open
 
-- Visual continuity, image-ID reuse and placement reuse in Kitty and Ghostty.
+- Visual output on Linux in Kitty and Ghostty. macOS is now operator-confirmed.
+- Placement reuse, resize during rendering, and update overhead in a real
+  terminal. Image-ID reuse across five frames passed on macOS.
 - Whether direct APC or Unicode placeholders are the better Neovim/tmux path.
 - Authoritative capability detection: the prototype only reads environment
   variables. The specification supports a real query and reply over a PTY,
@@ -214,7 +233,7 @@ redistribution rights. See `docs/licensing/third-party-notes.md`.
 
 | Criterion | Status |
 |---|---|
-| Terminal graphics prototype | Encoding and tests complete; visual check pending |
+| Terminal graphics prototype | Encoding tested; **macOS visual check passed** in Kitty and Ghostty; Linux pending |
 | Ghostty and Kitty compatibility | Documented, not visually verified |
 | CPU rendering prototype | Complete, tested and benchmarked |
 | Hydra execution prototype | Environment probe complete; execution pending |
@@ -226,8 +245,8 @@ redistribution rights. See `docs/licensing/third-party-notes.md`.
 
 ## 8. Next steps
 
-1. Run the visual terminal check in Kitty and Ghostty, including resize,
-   repeated image IDs, cleanup and tmux.
+1. Run the same operator check in Kitty and Ghostty on Linux; then verify
+   placement reuse, resize during rendering and tmux passthrough.
 2. Request approval for a minimal headless execution dependency, then test both
    Hydra strategies with frame capture.
 3. Validate `initHydra()` and `H()` against the current Strudel runtime.

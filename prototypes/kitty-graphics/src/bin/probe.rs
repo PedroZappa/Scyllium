@@ -33,6 +33,7 @@ fn main() {
     let frames: u32 = value("--frames", "1").parse().unwrap_or(1);
     let image_id: u32 = value("--id", "1").parse().unwrap_or(1);
     let chunk_bytes: usize = value("--chunk", "4096").parse().unwrap_or(4096);
+    let delay_ms: u64 = value("--delay", "66").parse().unwrap_or(66);
     let forced = has("--force");
 
     let detection = detect::detect(|key| env::var(key).ok());
@@ -69,7 +70,7 @@ fn main() {
             .expect("stdout write failed");
         out.flush().expect("stdout flush failed");
         if frame + 1 < frames {
-            std::thread::sleep(Duration::from_millis(66));
+            std::thread::sleep(Duration::from_millis(delay_ms));
         }
     }
     let cleanup = codec::delete_image(image_id);

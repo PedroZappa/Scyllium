@@ -1,0 +1,51 @@
+# Terminal visual verification (operator-run)
+
+These checks require a human observing a real terminal window. The coding agent
+runs with captured, non-TTY output and cannot see rendered graphics, so it must
+not mark a visual item complete on its own.
+
+## What you need
+
+- Repository checked out with Rust 1.100+ available.
+- Kitty 0.51+ for the Kitty check; Ghostty 1.4+ for the Ghostty check.
+- If inside tmux: `tmux set -g allow-passthrough on` before starting.
+
+## Procedure
+
+1. Open a Kitty (or Ghostty) terminal window on the target platform.
+2. From the repository root, run:
+
+```sh
+./scripts/verify-terminal-graphics.sh kitty     # or: ghostty
+```
+
+`auto` is also accepted and detects the terminal from environment variables.
+
+3. Focus the window and press Enter. A colored gradient animates five times,
+   roughly four seconds total, and is then deleted.
+4. Answer the pass/fail questions honestly. Each answer is echoed back
+   immediately, followed by a full summary and a confirmation prompt. If a
+   recorded answer is wrong, answer `n` to the confirmation and re-answer the
+   checks. A `n` answer fails its check; the report is still written.
+5. Copy the generated report from `target/visual-check-<terminal>-<timestamp>.json`
+   and return it to the agent.
+
+Run this on both macOS and Linux for Kitty, and on macOS and Linux for Ghostty
+if both are available. Each run produces a separate timestamped report.
+
+## What the report contains
+
+- Terminal identity and version, OS, architecture and tmux passthrough state.
+- Frame count, image ID and operator answers for gradient visibility, clean
+  updates, cleanup, terminal usability and (inside tmux) tmux rendering.
+- `all_passed`, which is true only when every operator answer was positive.
+
+## Safety properties
+
+- The script refuses to run when stdout is not a TTY, so it cannot corrupt
+  captured agent output.
+- It validates the terminal identity before emitting escapes.
+- The prototype driver refuses non-terminal stdout unless `--force` is given
+  and always emits a delete command at the end.
+- No answer is inferred by the script; unchecked items remain unchecked in
+  `docs/architecture/phase-0-plan.md` until the reports are reviewed.

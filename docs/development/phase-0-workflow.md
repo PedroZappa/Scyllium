@@ -52,6 +52,23 @@ A dry run is always safe in captured output:
 cargo run -p kitty-graphics-probe --bin kitty-graphics-probe
 ```
 
+## Operator visual verification
+
+The agent cannot observe rendered terminal graphics. Visual checks are run by
+an operator in a real terminal window using
+[`scripts/verify-terminal-graphics.sh`](terminal-visual-check.md):
+
+```sh
+./scripts/verify-terminal-graphics.sh kitty
+./scripts/verify-terminal-graphics.sh ghostty
+```
+
+The script refuses to run without a TTY, verifies the terminal identity, checks
+tmux passthrough, emits five update frames with a pause between them, asks for
+pass/fail answers, and writes `target/visual-check-<terminal>-<timestamp>.json`.
+Return that file to the agent; the corresponding plan item stays open until it
+is reviewed.
+
 ## Adding tests
 
 Every prototype change must include or update a unit test. Run `make phase0`
