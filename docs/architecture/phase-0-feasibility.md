@@ -1,0 +1,235 @@
+# Phase 0 — Technical feasibility report
+
+**Status:** Scaffold created; local experiments executed; terminal-visual and
+Hydra-execution experiments still open. This document is a working report, not
+a Phase 0 acceptance decision.
+
+**Scope:** Validate the highest-risk assumptions in `SPEC.md` §26 before
+creating the engine workspace under `crates/`.
+
+## 1. Evidence and uncertainty
+
+Labels used below:
+
+- **Verified** — executed locally in this repository during this phase.
+- **Documented** — established by official documentation, not executed here.
+- **Assumption** — presumed but not yet validated.
+- **Unverified** — requires a test or approval that has not happened.
+
+Local environment (verified): macOS `aarch64`, 12 available parallelism,
+`rustc 1.100.0`, `cargo 1.100.0`, Node `v26.8.2`, npm `11.19.1`,
+Neovim `0.12.7`. Node probe found `chromium`, `kitty` and `ghostty`
+executables and an active `tmux` session; no Hydra, Strudel, WebGL or
+browser-automation packages are installed in this repository.
+
+## 2. Terminal graphics
+
+### Documented findings
+
+- The Kitty Graphics Protocol uses APC sequences of the form
+  `ESC _ G <control data>; <payload> ESC \`, with a base64-encoded payload.
+  RGBA8 is `f=32`, with width `s`, height `v`, and sRGB color space. ([Kitty
+  graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/))
+- Direct transmissions must be split into base64 chunks of at most 4096 bytes;
+  all non-final chunks must be multiples of four bytes, and only the first
+  chunk carries image metadata. Continuation chunks carry `m` and optionally
+  `q`. ([same source, "Remote client"](https://sw.kovidgoyal.net/kitty/graphics-protocol/#the-transmission-medium))
+- Images can be transmitted and displayed with `a=T`, displayed later with
+  `a=p`, deleted with `a=d`, and probed with `a=q`. Image IDs are non-zero
+  32-bit integers. Responses can be suppressed with `q=1`, and cursor movement
+  can be suppressed with `C=1`. ([same source, "Control data
+  reference"](https://sw.kovidgoyal.net/kitty/graphics-protocol/#control-data-reference))
+- Ghostty supports the Kitty graphics protocol; the 1.4.0 release notes
+  (2026-10-27) describe a full conformance pass, animation and relative
+  placements, and state that Ghostty is the first non-Kitty terminal to cover
+  100% of the published specification. The same notes record a security
+  advisory concerning malicious graphics commands and new payload size limits.
+  ([Ghostty 1.4.0 release notes](https://ghostty.org/docs/install/release-notes/1-4-0))
+- tmux is a separate compatibility concern. Direct APC passthrough requires
+  tmux passthrough to be enabled; the protocol also documents Unicode
+  placeholders (`U=1`, `U+10EEEE`) for applications such as tmux and Neovim
+  that forward normal text but not arbitrary escape codes.
+  ([Kitty, "Unicode placeholders"](https://sw.kovidgoyal.net/kitty/graphics-protocol/#unicode-placeholders))
+
+### Verified locally
+
+`prototypes/kitty-graphics` implements and unit-tests base64 encoding,
+4-byte-aligned chunking, APC framing, transmit/put/delete commands, a 1×1 RGBA
+support query, environment heuristics for Kitty/Ghostty/tmux, and tmux
+passthrough wrapping. 13 tests pass. The driver refuses to write escape codes
+to non-terminal stdout by default.
+
+The local dry run detected Ghostty (via `GHOSTTY_RESOURCES_DIR`) and tmux, and
+produced a well-formed support query. **No image has been visually confirmed
+in a terminal yet.**
+
+### Unverified / open
+
+- Visual continuity, image-ID reuse and placement reuse in Kitty and Ghostty.
+- Whether direct APC or Unicode placeholders are the better Neovim/tmux path.
+- Authoritative capability detection: the prototype only reads environment
+  variables. The specification supports a real query and reply over a PTY,
+  which the production backend must implement.
+- Behaviour on unsupported terminals and cleanup after partial transmission.
+- Terminal-specific payload limits and the practical cost of retransmission.
+
+### Recommendation
+
+Keep transmission encoding, placement and capability detection as separate
+components behind the Presentation Backend boundary. Do not let terminal
+detection become a core-runtime concern. Treat tmux support as an explicit
+capability with a documented fallback. Read the Ghostty security advisory
+before implementing parsing of any graphics replies.
+
+## 3. CPU rasterization
+
+### Verified locally
+
+`prototypes/frame-raster` implements an owned RGBA8 frame buffer with width,
+height, sequence and monotonic timestamp metadata, straight-alpha blending,
+rectangles, Bresenham lines and midpoint circles. 9 tests pass, including
+bounds handling, alpha correctness and clipping.
+
+Benchmark: 320×180 RGBA8, 300 frames, clear + rect + line + circle per frame.
+
+| Build | Mean | p50 | p95 | p99 | Equivalent rate |
+|---|---:|---:|---:|---:|---:|
+| Debug | 4.257 ms | 4.198 ms | 4.624 ms | 5.799 ms | 235 fps |
+| Release | 0.228 ms | 0.210 ms | 0.333 ms | 0.359 ms | 4393 fps |
+
+Raw data: `target/phase0-baseline.json` and
+`target/phase0-baseline-release.json` (generated by `make bench`; the release
+file is produced by the explicit release command in the workflow document).
+Hardware: macOS `aarch64`, 12 available parallelism, rustc 1.100.0.
+
+These numbers measure **frame production only**. They do not include base64
+encoding, writing to the terminal, terminal decoding or display. They are not
+evidence that the end-to-end pipeline reaches 30 or 60 FPS.
+
+### Documented / assumption
+
+- RGBA8 with explicit width, height, color space and alpha semantics matches
+  the Frame Provider sketch in `SPEC.md` §12.
+- The production renderer will likely need buffer reuse and bounded frame
+  queues; the prototype allocates a fresh buffer per frame deliberately.
+
+### Recommendation
+
+Adopt RGBA8 as the initial common frame format. Add buffer reuse only when end-
+to-end measurements justify it. Benchmark the complete pipeline (generation →
+composition → encode → terminal) before claiming frame-rate targets.
+
+## 4. Hydra compatibility
+
+### Documented findings
+
+- Hydra is a browser-oriented JavaScript/WebGL live-coding system. The project
+  README states it currently works in Chrome or Chromium with WebGL.
+  ([hydra-synth/hydra](https://github.com/hydra-synth/hydra/))
+- `hydra-synth` can be used as a library. Relevant worker options include an
+  explicit `canvas`, `width`/`height`, `autoLoop: false` with `tick(dt)`,
+  `makeGlobal: false`, `detectAudio: false`, source/output buffer counts and
+  shader precision. These are the right control points for a deterministic,
+  externally driven worker. ([hydra-synth
+  README](https://github.com/hydra-synth/hydra-synth/))
+- Strudel activates Hydra with `await initHydra()`, exposes `H(pattern)` to
+  share Strudel pattern values with Hydra parameters, and offers
+  `detectAudio` and `feedStrudel` options. `H()` values come from the live
+  Strudel runtime, so a compatibility layer needs access to that runtime, not
+  merely to parsed source. ([Strudel Hydra
+  guide](https://strudel.cc/learn/hydra/),
+  [`@strudel/hydra`](https://www.npmjs.com/package/@strudel/hydra))
+- `hydra-synth` 1.4.0 is published as AGPL (GitHub metadata describes
+  AGPL-3.0); `@strudel/hydra` and `@strudel/core` are AGPL-3.0-or-later;
+  `regl` is MIT. `@onirenaud/node-webgl` declares "SEE LICENSE IN LICENSE"
+  and needs manual review. ([npm registry via `npm view`, executed 2026-12-04])
+- Candidate headless strategies:
+  1. Headless Chromium with WebGL — closest to Hydra's supported environment,
+     requires browser automation and frame capture.
+  2. Native JavaScript runtime with a WebGL implementation — for example
+     `@onirenaud/node-webgl`, which provides WebGL 1/2 via ANGLE on macOS and
+     other platforms, plus DOM shims; needs verification with `hydra-synth`.
+  3. Non-WebGL reimplementations — explicitly not pursued: they would be a
+     different dialect, which `SPEC.md` §14 forbids.
+
+### Verified locally
+
+The read-only Node probe reports installed browser binaries, no relevant JS
+packages, and explicitly marks all execution strategies as unverified. No
+packages were installed and no Hydra code was executed.
+
+### Unverified / open
+
+- Whether headless Chromium or a native Node WebGL runtime gives reliable
+  WebGL contexts on Linux and macOS without a GPU.
+- Frame capture cost, pixel-format conversion and GPU readback behaviour.
+- Actual compatibility of current Hydra examples and Strudel `initHydra()` /
+  `H()` workflows.
+- Resource limits, crash recovery and execution timeouts for the worker.
+- Whether AGPL-licensed Hydra components can be used in the intended
+  distribution model. This needs legal review; a process boundary is not a
+  licence exemption.
+
+### Recommendation
+
+Defer the permanent Hydra execution decision (ADR-0004). Build a small
+throwaway harness for both candidate strategies after dependency approval,
+then choose based on measured compatibility and frame-capture cost. Keep Hydra
+behind a process and protocol boundary in either case.
+
+## 5. Dependency and license investigation
+
+No third-party dependency is used by the current prototypes: Rust code uses
+the standard library only, and the Node probe uses built-in modules only.
+Nothing has been vendored or redistributed.
+
+| Candidate | Purpose | License evidence | Status |
+|---|---|---|---|
+| `hydra-synth` | Hydra engine | AGPL / AGPL-3.0-or-later | Not installed; legal review required |
+| `@strudel/hydra` | Strudel Hydra bridge | AGPL-3.0-or-later | Not installed |
+| `@strudel/core` | Strudel adapter host | AGPL-3.0-or-later | Not installed |
+| `regl` | WebGL helper used by Hydra | MIT | Transitive only; not installed here |
+| `@onirenaud/node-webgl` | Headless WebGL candidate | `SEE LICENSE IN LICENSE` | Not installed; manual review required |
+| `playwright` | Headless Chromium automation candidate | Apache-2.0 | Not installed |
+
+The project's own license remains unchosen. Do not publish packages or claim
+redistribution rights. See `docs/licensing/third-party-notes.md`.
+
+## 6. Architectural recommendations
+
+1. Keep the Phase 0 prototypes outside `crates/`; do not turn them into the
+   production architecture before the gate is reviewed.
+2. Preserve the separation between Frame Provider, compositor and Presentation
+   Backend. The terminal encoder is a presentation concern only.
+3. Define the Frame Provider contract around RGBA8, explicit metadata, bounded
+   frame ownership and shutdown cleanup.
+4. Use environment hints for early detection but plan a real PTY-based query
+   for the production backend.
+5. Treat Hydra as an isolated, independently restartable worker; do not
+   reimplement its API in Rust or TypeScript.
+6. Keep musical events, runtime time and frame scheduling independent.
+7. Maintain zero external dependencies until they are justified and approved.
+
+## 7. Phase 0 acceptance status
+
+| Criterion | Status |
+|---|---|
+| Terminal graphics prototype | Encoding and tests complete; visual check pending |
+| Ghostty and Kitty compatibility | Documented, not visually verified |
+| CPU rendering prototype | Complete, tested and benchmarked |
+| Hydra execution prototype | Environment probe complete; execution pending |
+| Strudel Hydra compatibility report | Documented from official sources; runtime validation pending |
+| Performance baseline | CPU generation baseline recorded; end-to-end baseline pending |
+| Dependency and license investigation | Initial findings recorded; legal review pending |
+| Architecture decisions | ADRs 0001–0004 recorded |
+| Critical assumptions demonstrated | **Not yet** — Phase 0 gate remains open |
+
+## 8. Next steps
+
+1. Run the visual terminal check in Kitty and Ghostty, including resize,
+   repeated image IDs, cleanup and tmux.
+2. Request approval for a minimal headless execution dependency, then test both
+   Hydra strategies with frame capture.
+3. Validate `initHydra()` and `H()` against the current Strudel runtime.
+4. Measure the complete frame pipeline and record the methodology.
+5. Review this report; only then create the Phase 1 `crates/` workspace.

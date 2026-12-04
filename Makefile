@@ -1,0 +1,38 @@
+.PHONY: help check fmt fmt-check lint bench probe-hydra phase0 clean
+
+help:
+	@printf 'Targets:\n'
+	@printf '  check        Run all workspace unit tests\n'
+	@printf '  fmt          Format Rust sources\n'
+	@printf '  fmt-check    Verify Rust formatting\n'
+	@printf '  lint         Run clippy with warnings denied\n'
+	@printf '  bench        Write a CPU frame baseline to target/phase0-baseline.json\n'
+	@printf '  probe-hydra  Report local Hydra execution capabilities (no installs)\n'
+	@printf '  phase0       Run checks, benchmarks, and all local probes\n'
+	@printf '  clean        Remove build artifacts\n'
+
+check:
+	cargo test --workspace
+
+fmt:
+	cargo fmt --all
+
+fmt-check:
+	cargo fmt --all -- --check
+
+lint:
+	cargo clippy --workspace --all-targets -- -D warnings
+
+bench:
+	@mkdir -p target
+	cargo run --quiet -p frame-raster-probe --bin frame-raster-bench > target/phase0-baseline.json
+	@printf 'Baseline: target/phase0-baseline.json\n'
+
+probe-hydra:
+	node prototypes/hydra/probe.mjs
+
+phase0:
+	./scripts/phase0.sh
+
+clean:
+	cargo clean

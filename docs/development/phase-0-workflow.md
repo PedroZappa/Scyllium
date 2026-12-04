@@ -1,0 +1,59 @@
+# Phase 0 development workflow
+
+All commands run from the repository root.
+
+```sh
+make help          # canonical target list
+make check         # cargo test --workspace
+make fmt           # rustfmt all Rust sources
+make fmt-check     # verify formatting without changing files
+make lint          # cargo clippy --workspace --all-targets -- -D warnings
+make bench         # CPU frame baseline -> target/phase0-baseline.json
+make probe-hydra   # read-only Hydra environment probe
+make phase0        # full local validation via scripts/phase0.sh
+```
+
+Makefile targets are thin wrappers around the authoritative test runners and
+the prototype binaries. `scripts/phase0.sh` performs the same checks in a
+single reproducible sequence.
+
+## Release benchmark
+
+The release baseline is produced explicitly and recorded separately because
+the default `make bench` uses an unoptimized build:
+
+```sh
+cargo run --release --quiet -p frame-raster-probe --bin frame-raster-bench \
+  > target/phase0-baseline-release.json
+```
+
+## Terminal visual check
+
+The emission driver refuses non-terminal stdout unless `--force` is passed.
+Run it inside Kitty or Ghostty:
+
+```sh
+cargo run -p kitty-graphics-probe --bin kitty-graphics-probe -- \
+  --emit --width 160 --height 45 --frames 3 --id 7
+```
+
+Under tmux, enable passthrough first:
+
+```sh
+tmux set -g allow-passthrough on
+```
+
+The driver detects `TMUX` from the environment and wraps each payload in the
+tmux passthrough envelope. Confirm that no stale image remains after it exits.
+
+A dry run is always safe in captured output:
+
+```sh
+cargo run -p kitty-graphics-probe --bin kitty-graphics-probe
+```
+
+## Adding tests
+
+Every prototype change must include or update a unit test. Run `make phase0`
+after each meaningful change and report failures honestly; do not weaken a
+check to make the run pass.
