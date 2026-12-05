@@ -1,4 +1,4 @@
-.PHONY: help check fmt fmt-check lint bench bench-pipeline probe-hydra probe-hydra-capture probe-strudel phase0 clean
+.PHONY: help check fmt fmt-check lint bench bench-pipeline bench-presentation probe-hydra probe-hydra-capture probe-strudel phase0 clean
 
 help:
 	@printf 'Targets:\n'
@@ -8,6 +8,7 @@ help:
 	@printf '  lint         Run clippy with warnings denied\n'
 	@printf '  bench        Write a CPU frame baseline to target/phase0-baseline.json\n'
 	@printf '  bench-pipeline  Write a full-pipeline baseline to target/phase0-pipeline-baseline.json\n'
+	@printf '  bench-presentation  Benchmark the production renderer/backend\n'
 	@printf '  probe-hydra  Report local Hydra execution capabilities (no installs)\n'
 	@printf '  probe-hydra-capture  Run the approved Chromium/Hydra capture harness\n'
 	@printf '  probe-strudel  Validate initHydra() and H() in headless Chromium\n'
@@ -35,6 +36,11 @@ bench-pipeline:
 	@mkdir -p target
 	cargo run --quiet -p kitty-graphics-probe --bin pipeline-bench > target/phase0-pipeline-baseline.json
 	@printf 'Pipeline baseline: target/phase0-pipeline-baseline.json\n'
+
+bench-presentation:
+	@mkdir -p target
+	cargo run --quiet -p scyllium-presentation --bin presentation-bench > target/phase3-presentation-baseline.json
+	@printf 'Presentation baseline: target/phase3-presentation-baseline.json\n'
 
 probe-hydra:
 	node prototypes/hydra/probe.mjs

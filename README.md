@@ -52,7 +52,7 @@ node prototypes/hydra/probe.mjs
 | `prototypes/kitty-graphics` | Kitty graphics encoder, capability heuristics, tmux wrapping, pipeline benchmark | Implemented, tested; direct visual checks passed; tmux deferred |
 | `prototypes/hydra` | Read-only Hydra execution environment probe | Implemented; execution tests pending |
 | `prototypes/hydra-harness` | Throwaway Chromium/Hydra and Strudel validation harnesses | Implemented; execution evidence recorded |
-| `crates/` | Engine, protocol, transport and timeline crates | Phases 1–2 complete |
+| `crates/` | Engine, protocol, transport, timeline, render and presentation crates | Phases 1–2 complete; Phase 3 implementation complete, visual check pending |
 | `docs/architecture` | Phase plan, feasibility report, decision records | Created |
 | `docs/licensing` | Third-party license findings | Created, not legal advice |
 | `scripts/phase0.sh` | Reusable Phase 0 validation script | Implemented |
@@ -70,9 +70,10 @@ presentation deferred per ADR-0005); a dependency-free Hydra environment probe;
 headless Hydra and Strudel validation harnesses; automated tests and baselines;
 the Phase 1 engine foundation with configuration, logging, lifecycle,
 JSON-RPC request validation, capability/status/shutdown dispatch, a bounded
-Unix socket control endpoint, and a deterministic timeline/event bus.
+Unix socket control endpoint, a deterministic timeline/event bus, and a CPU
+Frame Provider with a Kitty presentation backend.
 
-Planned, not implemented: module/scene systems, compositor,
+Planned, not implemented: engine integration of the renderer/backend, module/scene systems, compositor,
 presentation backend,
 Neovim plugin, Strudel adapter, Hydra worker, audio analysis and diagnostics.
 

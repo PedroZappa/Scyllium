@@ -7,6 +7,8 @@ members = [
     "crates/scyllium-protocol",
     "crates/scyllium-transport",
     "crates/scyllium-timeline",
+    "crates/scyllium-render",
+    "crates/scyllium-presentation",
 ]
 
 [workspace.package]

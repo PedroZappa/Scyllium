@@ -1,0 +1,17 @@
+[package]
+name = "scyllium-presentation"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+scyllium-render = { path = "../scyllium-render" }
+
+[[bin]]
+name = "presentation-probe"
+path = "src/bin/presentation-probe.rs"
+
+[[bin]]
+name = "presentation-bench"
+path = "src/bin/presentation-bench.rs"

@@ -340,7 +340,7 @@ redistribution rights. See `docs/licensing/third-party-notes.md`.
 | Strudel Hydra compatibility | `initHydra()` and `H()` validated at runtime in Chromium; broader examples not tested |
 | Performance baseline | CPU generation, pipeline and terminal-write baselines recorded; methodology defined in `docs/development/performance-methodology.md`; decode/display and end-to-end baseline pending |
 | Dependency and license investigation | Approved local Hydra and Strudel packages installed; license texts recorded; legal review pending |
-| Architecture decisions | ADRs 0001–0008 recorded |
+| Architecture decisions | ADRs 0001–0009 recorded |
 | Critical assumptions demonstrated | **Partially** — terminal graphics, Hydra execution and Strudel `initHydra()`/`H()` demonstrated; native WebGL, licensing and end-to-end metrics remain open, so the gate stays open |
 
 ## 8. Next steps

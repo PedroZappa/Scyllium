@@ -52,12 +52,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "scyllium-presentation"
+version = "0.1.0"
+dependencies = [
+ "scyllium-render",
+]
+
+[[package]]
 name = "scyllium-protocol"
 version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "scyllium-render"
+version = "0.1.0"
 
 [[package]]
 name = "scyllium-timeline"

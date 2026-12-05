@@ -10,6 +10,7 @@ make fmt-check     # verify formatting without changing files
 make lint          # cargo clippy --workspace --all-targets -- -D warnings
 make bench         # CPU frame baseline -> target/phase0-baseline.json
 make bench-pipeline  # generation + encoding + sink write -> target/phase0-pipeline-baseline.json
+make bench-presentation  # production renderer/backend -> target/phase3-presentation-baseline.json
 make probe-hydra   # read-only Hydra environment probe
 make probe-hydra-capture  # approved Chromium/Hydra capture harness
 make probe-strudel  # validate initHydra() and H() in Chromium
@@ -97,6 +98,13 @@ writes `target/visual-check-<terminal>-<timestamp>.json`. Reuse runs write
 when present, but tmux runs are out of scope for this version. Return the
 report to the agent; the corresponding plan item stays open until it is
 reviewed.
+
+For the Phase 3 production renderer and backend, use
+`./scripts/verify-phase3-presentation.sh kitty|ghostty` outside tmux. Add
+`resize` as a second argument to check resizing. Reports are written to
+`target/phase3-visual-<terminal>-<timestamp>.json` and
+`target/phase3-visual-resize-<terminal>-<timestamp>.json`; they are the evidence
+required for the Phase 3 visual acceptance items.
 
 ## Adding tests
 
