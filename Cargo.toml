@@ -6,6 +6,7 @@ members = [
     "crates/scyllium-engine",
     "crates/scyllium-protocol",
     "crates/scyllium-transport",
+    "crates/scyllium-timeline",
 ]
 
 [workspace.package]

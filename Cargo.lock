@@ -60,6 +60,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "scyllium-timeline"
+version = "0.1.0"
+
+[[package]]
 name = "scyllium-transport"
 version = "0.1.0"
 
