@@ -66,10 +66,19 @@ an operator in a real terminal window using
 ./scripts/verify-terminal-graphics.sh ghostty
 ```
 
+For image and placement reuse, add the `reuse` mode:
+
+```sh
+./scripts/verify-terminal-graphics.sh kitty reuse
+./scripts/verify-terminal-graphics.sh ghostty reuse
+```
+
 The script refuses to run without a TTY, verifies the terminal identity, emits
 five update frames with a pause between them, asks for pass/fail answers, and
-writes `target/visual-check-<terminal>-<timestamp>.json`. It still records tmux
-state when present, but tmux runs are out of scope for this version. Return the
+writes `target/visual-check-<terminal>-<timestamp>.json`. Reuse runs write
+`target/visual-check-reuse-<terminal>-<timestamp>.json` and a timing log in
+`target/reuse-timing-<terminal>-<timestamp>.log`. It still records tmux state
+when present, but tmux runs are out of scope for this version. Return the
 report to the agent; the corresponding plan item stays open until it is
 reviewed.
 

@@ -30,6 +30,9 @@ ADR-0005):
 ```sh
 cargo run -p kitty-graphics-probe --bin kitty-graphics-probe -- \
   --emit --width 160 --height 45 --frames 3
+# Transmit once and update a stable placement instead:
+cargo run -p kitty-graphics-probe --bin kitty-graphics-probe -- \
+  --emit --width 160 --height 45 --frames 3 --reuse
 ```
 
 The prototype refuses to write graphics escapes to a non-terminal unless

@@ -11,12 +11,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 usage() {
-  printf 'Usage: %s [kitty|ghostty|auto]\n' "$0"
+  printf 'Usage: %s [kitty|ghostty|auto] [update|reuse]\n' "$0"
 }
 
 target="${1:-auto}"
+mode="${2:-update}"
 case "$target" in
   kitty|ghostty|auto) ;;
+  *) usage >&2; exit 2 ;;
+esac
+case "$mode" in
+  update|reuse) ;;
   *) usage >&2; exit 2 ;;
 esac
 
@@ -83,20 +88,37 @@ image_id=77
 os_name="$(uname -s)"
 arch_name="$(uname -m)"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-report="target/visual-check-${target}-${stamp}.json"
+if [[ "$mode" == reuse ]]; then
+  report="target/visual-check-reuse-${target}-${stamp}.json"
+  timing_log="target/reuse-timing-${target}-${stamp}.log"
+else
+  report="target/visual-check-${target}-${stamp}.json"
+  timing_log=""
+fi
 
 printf '\033[2J\033[H'
 printf 'Scyllium visual check: terminal=%s version=%s os=%s/%s\n' \
   "$target" "$terminal_version" "$os_name" "$arch_name"
 printf 'tmux=%s passthrough=%s frames=%s image_id=%s\n' \
   "${TMUX:+yes}" "$tmux_passthrough" "$frames" "$image_id"
-printf 'A colored gradient will animate for about %s seconds, then be deleted.\n' \
-  "$(( (frames - 1) * 800 / 1000 ))"
+if [[ "$mode" == reuse ]]; then
+  printf 'One transmitted gradient will be resized %s times, then be deleted.\n' \
+    "$frames"
+else
+  printf 'A colored gradient will animate for about %s seconds, then be deleted.\n' \
+    "$(( (frames - 1) * 800 / 1000 ))"
+fi
 read -r -p 'Focus this terminal window, then press Enter to start: ' _
 printf '\033[2J\033[H'
 
-./target/debug/kitty-graphics-probe \
-  --emit --width 160 --height 45 --frames "$frames" --delay 800 --id "$image_id"
+driver_args=(--emit --width 160 --height 45 --frames "$frames" --delay 800 --id "$image_id")
+if [[ "$mode" == reuse ]]; then
+  driver_args+=(--reuse)
+  ./target/debug/kitty-graphics-probe "${driver_args[@]}" 2> "$timing_log"
+  cat "$timing_log" >&2
+else
+  ./target/debug/kitty-graphics-probe "${driver_args[@]}"
+fi
 
 printf '\033[0m\n\n'
 echo 'What was rendered? Answer the following checks.'
@@ -134,8 +156,12 @@ record() {
 collect_answers() {
   answers=()
   failed=0
+  local update_question='2. Did the image update 5 times without stale or leftover frames?'
+  if [[ "$mode" == reuse ]]; then
+    update_question='2. Did the same image resize 5 times without stale or leftover frames?'
+  fi
   record '1. Did a colored gradient image appear at the cursor position?'
-  record '2. Did the image update 5 times without stale or leftover frames?'
+  record "$update_question"
   record '3. Did the image disappear cleanly after the last frame?'
   record '4. Did the terminal remain usable with no stray escape text?'
   if [[ -n "${TMUX:-}" ]]; then
@@ -164,6 +190,12 @@ fi
 {
   printf '{\n'
   printf '  "schema_version": 1,\n'
+  printf '  "mode": "%s",\n' "$mode"
+  if [[ -n "$timing_log" ]]; then
+    printf '  "timing_log": "%s",\n' "$timing_log"
+  else
+    printf '  "timing_log": null,\n'
+  fi
   printf '  "terminal": "%s",\n' "$target"
   printf '  "terminal_version": "%s",\n' "$terminal_version"
   printf '  "os": "%s",\n' "$os_name"

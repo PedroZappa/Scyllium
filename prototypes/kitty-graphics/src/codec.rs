@@ -100,6 +100,31 @@ pub fn transmit_rgba(
     image_id: u32,
     chunk_bytes: usize,
 ) -> Result<Vec<String>, EncodeError> {
+    transmit(width, height, pixels, image_id, chunk_bytes, true)
+}
+
+/// Encodes a complete RGBA8 image without creating a placement.
+///
+/// Used by the reuse mode, which transmits one image and then updates only
+/// its placement for later frames.
+pub fn transmit_rgba_data(
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+    image_id: u32,
+    chunk_bytes: usize,
+) -> Result<Vec<String>, EncodeError> {
+    transmit(width, height, pixels, image_id, chunk_bytes, false)
+}
+
+fn transmit(
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+    image_id: u32,
+    chunk_bytes: usize,
+    display: bool,
+) -> Result<Vec<String>, EncodeError> {
     if image_id == 0 {
         return Err(EncodeError::InvalidImageId);
     }
@@ -111,6 +136,7 @@ pub fn transmit_rgba(
         });
     }
 
+    let action = if display { "a=T" } else { "a=t" };
     let encoded = base64(pixels);
     let chunks = chunk_encoded(&encoded, chunk_bytes);
     let mut sequences = Vec::with_capacity(chunks.len());
@@ -118,7 +144,7 @@ pub fn transmit_rgba(
         let more = index + 1 < chunks.len();
         let control = if index == 0 {
             format!(
-                "a=T,f=32,s={width},v={height},i={image_id},q=1,m={}",
+                "{action},f=32,s={width},v={height},i={image_id},q=1,m={}",
                 u8::from(more)
             )
         } else {
@@ -131,9 +157,31 @@ pub fn transmit_rgba(
 
 /// Displays a previously transmitted image at the current cursor position.
 pub fn put_image(image_id: u32, columns: u32, rows: u32, keep_cursor: bool) -> String {
+    put_image_control(image_id, None, columns, rows, keep_cursor)
+}
+
+/// Updates a named placement; a repeated placement ID replaces the earlier one.
+pub fn put_image_with_placement(
+    image_id: u32,
+    placement_id: u32,
+    columns: u32,
+    rows: u32,
+    keep_cursor: bool,
+) -> String {
+    put_image_control(image_id, Some(placement_id), columns, rows, keep_cursor)
+}
+
+fn put_image_control(
+    image_id: u32,
+    placement_id: Option<u32>,
+    columns: u32,
+    rows: u32,
+    keep_cursor: bool,
+) -> String {
+    let placement = placement_id.map_or_else(String::new, |id| format!(",p={id}"));
     apc(
         &format!(
-            "a=p,i={image_id},c={columns},r={rows},C={},q=1",
+            "a=p,i={image_id}{placement},c={columns},r={rows},C={},q=1",
             u8::from(keep_cursor)
         ),
         "",
@@ -234,10 +282,21 @@ mod tests {
     }
 
     #[test]
+    fn data_transmission_does_not_display() {
+        let sequences = transmit_rgba_data(1, 1, &[0; 4], 7, 4096).unwrap();
+        assert_eq!(sequences.len(), 1);
+        assert!(sequences[0].starts_with("\x1b_Ga=t,f=32,s=1,v=1,i=7,q=1,m=0;"));
+    }
+
+    #[test]
     fn put_delete_and_query_are_well_formed() {
         assert_eq!(
             put_image(3, 80, 24, true),
             "\x1b_Ga=p,i=3,c=80,r=24,C=1,q=1\x1b\\"
+        );
+        assert_eq!(
+            put_image_with_placement(3, 1, 80, 24, true),
+            "\x1b_Ga=p,i=3,p=1,c=80,r=24,C=1,q=1\x1b\\"
         );
         assert_eq!(delete_image(3), "\x1b_Ga=d,d=i,i=3,q=1\x1b\\");
         assert_eq!(

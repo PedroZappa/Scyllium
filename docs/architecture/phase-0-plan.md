@@ -44,7 +44,14 @@ check procedure.
 - [x] Verify visual output in Ghostty 1.4+ on Linux. Ghostty 1.4.0+omarchy.2,
       Linux x86_64; operator-confirmed `all_passed: true` in
       `target/visual-check-ghostty-20261205T102350Z.json`.
-- [ ] Verify image reuse, placement reuse and update overhead in a real terminal.
+- [x] Verify image reuse, placement reuse and update overhead in a real terminal.
+      Operator-confirmed `all_passed: true` in
+      `target/visual-check-reuse-kitty-20261205T110802Z.json` (Kitty 0.51.1) and
+      `target/visual-check-reuse-ghostty-20261205T110909Z.json` (Ghostty
+      1.4.0+omarchy.2), both on Linux x86_64, outside tmux. One transmission,
+      five stable-placement resize updates. Write timings: Kitty mean 0.0098 ms,
+      Ghostty mean 0.0070 ms; these measure the write call, not terminal
+      decoding or display.
 - [ ] **Deferred to a later version (ADR-0005):** tmux passthrough and
       non-supporting-terminal fallback. tmux attempts failed; a protocol change
       intended to fix them regressed the previously passing direct path and was
@@ -53,7 +60,7 @@ check procedure.
 
 Exit criterion: continuous updates work in both target terminals without
 leaking stale images, or a documented alternative is selected. This is met by
-the direct path; tmux is explicitly out of scope per ADR-0005.
+the direct and reuse paths; tmux is explicitly out of scope per ADR-0005.
 
 Operator evidence required: `target/visual-check-kitty-<timestamp>.json` from
 macOS and Linux (and the Ghostty equivalent). The agent cannot observe terminal

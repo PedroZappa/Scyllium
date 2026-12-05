@@ -91,6 +91,17 @@ This demonstrates direct APC transmission, continuous updates and cleanup on
 **macOS and Linux**, without tmux. Placement reuse and resize remain open
 checks.
 
+A separate reuse mode transmits one image with `a=t`, then replaces placement
+`p=1` with five differently sized `a=p` commands and deletes the image.
+**Operator checks passed in both target terminals on Linux:**
+`target/visual-check-reuse-kitty-20261205T110802Z.json` and
+`target/visual-check-reuse-ghostty-20261205T110909Z.json` report all four checks
+`true` with `all_passed: true`, outside tmux. Write timings in the matching logs
+(`target/reuse-timing-*.log`) are mean 0.0098 ms for Kitty and 0.0070 ms for
+Ghostty per update, with p95 0.0148 ms and 0.0115 ms. Those numbers cover the
+write call only, not terminal decoding or display. Image reuse, placement reuse
+and clean updates/resize are now demonstrated; tmux remains deferred.
+
 **tmux support is deferred to a later version (ADR-0005).** The first tmux
 reports were discarded as contradictory. Later Kitty tmux reports
 (`target/visual-check-kitty-20261205T104004Z.json` and
@@ -110,8 +121,10 @@ unconfirmed; the restored sequence is known to work, not proven optimal.
 
 ### Unverified / open
 
-- Placement reuse, resize during rendering, and update overhead in a real
-  terminal. Image-ID reuse across five frames passed on macOS and Linux.
+- Terminal decoding and display cost during updates: the reuse reports measure
+  only the write call into the terminal, not rendering latency. Image-ID reuse
+  and stable-placement resize passed on Linux; direct frame updates also passed
+  on macOS and Linux.
 - tmux passthrough, Unicode placeholders and the non-supporting-terminal
   fallback: deferred to a later version (ADR-0005), not verified in Phase 0.
 - Authoritative capability detection: the prototype only reads environment
@@ -288,7 +301,7 @@ redistribution rights. See `docs/licensing/third-party-notes.md`.
 
 | Criterion | Status |
 |---|---|
-| Terminal graphics prototype | Encoding tested; **direct visual checks passed in Kitty and Ghostty on macOS and Linux**; tmux deferred (ADR-0005), placement reuse pending |
+| Terminal graphics prototype | Encoding tested; **direct visual checks passed in Kitty and Ghostty on macOS and Linux**, reuse/placement checks passed on Linux; tmux deferred (ADR-0005) |
 | Ghostty and Kitty compatibility | Documented and visually verified on macOS and Linux without tmux |
 | CPU rendering prototype | Complete, tested, benchmarked; buffer reuse and pipeline-to-sink measured |
 | Hydra execution prototype | Environment probe complete; execution pending |
@@ -300,8 +313,8 @@ redistribution rights. See `docs/licensing/third-party-notes.md`.
 
 ## 8. Next steps
 
-1. Verify placement reuse and resize during rendering. tmux work is deferred to
-   a later version (ADR-0005).
+1. tmux work is deferred to a later version (ADR-0005). All other 0.1 checks
+   are complete; proceed to the remaining Phase 0 items.
 2. Request approval for a minimal headless execution dependency, then test both
    Hydra strategies with frame capture.
 3. Validate `initHydra()` and `H()` against the current Strudel runtime.
