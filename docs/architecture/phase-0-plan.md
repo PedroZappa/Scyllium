@@ -1,6 +1,7 @@
 # Phased implementation plan
 
-Status: Phase 0 in progress. Nothing in later phases is implemented.
+Status: Phase 0 gate accepted with documented gaps. Phase 1 is planned but
+not implemented; no `crates/` workspace exists yet.
 
 This plan restates the roadmap in `SPEC.md` §26 as executable checkpoints.
 Phase acceptance criteria must be verified before the next phase starts.
@@ -10,7 +11,7 @@ Deviations must be recorded in an ADR or in the feasibility report.
 
 | Phase | Objective | Exit criteria (summary) | Status |
 |---|---|---|---|
-| 0 | Validate terminal graphics, CPU frames, Hydra execution and performance | Critical assumptions demonstrated or alternatives documented | In progress |
+| 0 | Validate terminal graphics, CPU frames, Hydra execution and performance | Critical assumptions demonstrated or alternatives documented | Gate accepted with gaps |
 | 1 | Rust core runtime, config, logging, JSON-RPC over Unix socket, lifecycle, headless mode | Independent start; status query; invalid messages produce errors; safe disconnect | Not started |
 | 2 | Monotonic clock, musical time, normalized events, subscriptions, bounded queues | Event ordering and latest-value channels deterministic in tests | Not started |
 | 3 | Frame Provider, CPU renderer, composition, Kitty backend | Native output in Ghostty/Kitty; resize and cleanup verified | Not started |
@@ -75,14 +76,16 @@ rendering and must not mark these items complete without the returned report.
       peak outstanding bytes and timings for reused versus freshly allocated
       buffers are in `target/phase0-pipeline-baseline.json` and its release
       counterpart.
-- [ ] Measure encoding and terminal transfer as part of the full pipeline.
-      Encoding and a bounded write to `io::sink` are measured in the same
-      reports; actual terminal transfer, decoding and display are not and
-      remain open.
+- [x] Measure encoding and terminal transfer as part of the full pipeline.
+      APC encoding and `io::sink` writes are in `target/phase0-pipeline-baseline*.json`;
+      writes into a real terminal are in `target/reuse-timing-*.log` (Kitty mean
+      0.0098 ms, Ghostty 0.0070 ms per update). Terminal decoding, compositing
+      and display are not included.
 
 Exit criterion: frame production is comfortably below the frame budget and
-bottlenecks are identified by measurement. Generation, encoding and write-to-
-sink are measured; terminal presentation is not yet part of the baseline.
+bottlenecks are identified by measurement. Generation, encoding, buffer reuse
+and terminal writes are measured; terminal decoding/display and end-to-end
+latency remain separate gaps.
 
 ### 0.3 Hydra compatibility
 
@@ -90,9 +93,19 @@ sink are measured; terminal presentation is not yet part of the baseline.
 - [x] Document the relevant Hydra and Strudel option surfaces.
 - [x] Record candidate dependency licenses.
 - [ ] Obtain approval for a browser/WebGL test dependency.
-- [ ] Execute Hydra core programs headlessly and capture frames.
-- [ ] Measure capture overhead and frame conversion cost.
-- [ ] Validate `initHydra()` and `H()` against the current Strudel runtime.
+- [x] Execute Hydra core programs headlessly and capture frames. Unmodified
+      `hydra-synth` 1.4.0 runs in Chromium 158 with SwiftShader WebGL;
+      `osc(4, 0.1, 1.2).out()` produced 30 distinct RGBA8 frames in
+      `target/phase0-hydra-capture.json`.
+- [x] Measure capture overhead and frame conversion cost. Same report: capture
+      p50 1.10 ms / p95 1.40 ms, evaluate round-trip p50 7.26 ms / p95 12.69 ms,
+      downsampled sample conversion mean 0.055 ms. Software WebGL and a 32×18
+      transfer sample limit generalization.
+- [x] Validate `initHydra()` and `H()` against the current Strudel runtime.
+      `target/phase0-strudel-validation.json`: `@strudel/hydra` 1.2.6 with
+      `@strudel/core` 1.3.0 initialised Hydra in Chromium, exposed synthesis
+      functions, rendered a 320×180 frame, and `H(reify(0.42))()` returned 0.42.
+      `clearHydra()` removed the canvas.
 
 Exit criterion: at least one execution strategy works with unmodified Hydra
 code, or the architecture is revised with evidence.
@@ -101,7 +114,9 @@ code, or the architecture is revised with evidence.
 
 - [x] Record a CPU frame-generation baseline in debug and release builds.
 - [ ] Measure IPC latency, event throughput and end-to-end presentation latency.
-- [ ] Define reference hardware and a repeatable measurement methodology.
+- [x] Define reference hardware and a repeatable measurement methodology.
+      See `docs/development/performance-methodology.md` for the reference
+      environment, workloads, commands, percentile rules and current gaps.
 
 Exit criterion: provisional targets in `SPEC.md` §19.6 are compared against
 measurements, not claimed as achieved.
@@ -112,3 +127,7 @@ measurements, not claimed as achieved.
 2. Do not select a permanent Hydra execution environment before 0.3 results.
 3. Do not introduce third-party dependencies before explicit approval.
 4. Do not choose or imply a project license.
+
+Gate review: `docs/architecture/phase-0-gate-review.md`. Proposed Phase 1
+scope: `docs/architecture/phase-1-plan.md`. Neither authorises implementation
+without owner acceptance.

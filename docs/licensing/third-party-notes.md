@@ -11,8 +11,34 @@ redistributed in this repository.
 | Rust standard library | Rust 1.100.0 toolchain | Rust license | Not vendored |
 | Node built-in modules | Node v26.8.2 | Node.js license | Not vendored |
 
-The Phase 0 prototypes were written for this project and use no external
-crates or npm packages.
+The Rust prototypes and the read-only Hydra probe were written for this project
+and use no external crates or npm packages. One approved throwaway harness now
+uses local npm packages; it is not vendored or bundled.
+
+## Approved local experiments (2026-12-05)
+
+`prototypes/hydra-harness/` is a private, throwaway Phase 0 harness. The operator
+approved installing `hydra-synth` and `playwright-core` locally for headless
+execution, then `@strudel/hydra` and `@strudel/core` for Strudel compatibility
+validation. `node_modules/` is gitignored; no package source is committed. No
+browser binary was downloaded — the harnesses use the existing
+`/usr/bin/chromium`.
+
+| Package | Installed version | Verified license text | Notes |
+|---|---|---|---|
+| `hydra-synth` | 1.4.0 | GNU AGPL v3.0 | Local experiment only; do not redistribute |
+| `playwright-core` | 1.65.2 | Apache-2.0 | No browser download |
+| `regl` | 1.7.0 | MIT | Transitive dependency of `hydra-synth` |
+| `@strudel/hydra` | 1.2.6 | AGPL-3.0-or-later | Locally installed; validated `initHydra()` / `H()` |
+| `@strudel/core` | 1.3.0 | AGPL-3.0-or-later | Locally installed; Strudel runtime |
+| `@strudel/draw` | 1.2.6 | AGPL-3.0-or-later | Transitive; canvas helper |
+| `@strudel/pattern` | 1.3.0 | AGPL-3.0-or-later | Transitive; pattern runtime |
+
+Licenses were read from the installed packages' `LICENSE` files and
+`package.json`, not only registry metadata. The remaining transitive packages
+have not been individually audited; full review is still required before any
+redistribution. AGPL obligations are not resolved by keeping the engine and
+worker in separate processes.
 
 ## Candidates investigated (not installed)
 
@@ -26,9 +52,14 @@ crates or npm packages.
 | `@onirenaud/node-webgl` | Headless WebGL candidate | npm metadata: `SEE LICENSE IN LICENSE` | Manual inspection of LICENSE required |
 | `playwright` | Headless Chromium automation candidate | npm metadata: `Apache-2.0` | Review before approval |
 | `puppeteer` | Alternative automation candidate | Not resolved locally (npm cache permission error) | Re-check before approval |
+| `serde` 1.0.229 | JSON serialization for Phase 1 protocol | crates.io API: `MIT OR Apache-2.0` | Approved 2026-12-05 with `derive`; not yet added |
+| `serde_derive` 1.0.229 | Derive macros pulled in by `serde/derive` | crates.io API: `MIT OR Apache-2.0` | Approved 2026-12-05 as transitive; not yet added |
+| `serde_json` 1.0.154 | JSON parsing/writing for Phase 1 protocol | crates.io API: `MIT OR Apache-2.0` | Approved 2026-12-05; not yet added |
 
-Evidence collected with `npm view <package> license --json` on 2026-12-04 and
-the linked repositories in `docs/architecture/phase-0-feasibility.md`.
+Evidence collected with `npm view <package> license --json` on 2026-12-04, the
+linked repositories in `docs/architecture/phase-0-feasibility.md`, installed
+package files, and the crates.io API for `serde`, `serde_derive` and
+`serde_json` on 2026-12-05.
 
 ## Obligations before redistribution
 

@@ -3,8 +3,12 @@
 **Status:** Scaffold created; local experiments executed; direct terminal-visual
 checks passed in both target terminals on macOS and Linux; tmux support deferred
 to a later version (ADR-0005) after failed checks and a reverted fix;
-Hydra-execution experiments still open. This document is a working report, not
-a Phase 0 acceptance decision.
+Chromium/Hydra frame capture and Strudel `initHydra()`/`H()` demonstrated with
+an approved throwaway harness; native WebGL, licensing and end-to-end metrics
+still open. This document is a working report, not a Phase 0 acceptance
+decision. A separate gate review is in
+`docs/architecture/phase-0-gate-review.md`; the proposed Phase 1 scope is in
+`docs/architecture/phase-1-plan.md`.
 
 **Scope:** Validate the highest-risk assumptions in `SPEC.md` §26 before
 creating the engine workspace under `crates/`.
@@ -241,17 +245,45 @@ encode → terminal transfer and display) before claiming frame-rate targets.
 
 ### Verified locally
 
-The read-only Node probe reports installed browser binaries, no relevant JS
-packages, and explicitly marks all execution strategies as unverified. No
-packages were installed and no Hydra code was executed.
+The read-only Node probe reports installed browser binaries and explicitly
+marks all execution strategies as unverified. The operator then approved a
+minimal Chromium experiment: `hydra-synth` 1.4.0 and `playwright-core` 1.65.2
+are installed locally in `prototypes/hydra-harness/` (gitignored `node_modules`,
+no browser download), with verified license texts recorded in
+`docs/licensing/third-party-notes.md`. A throwaway harness constructs a
+Hydra instance with `autoLoop: false`,
+`makeGlobal: false` and `detectAudio: false`, drives `tick(dt)` manually, and
+reads RGBA8 frames from the WebGL canvas. After fixing a package-resolution
+error and a browser-cleanup hang, the harness executed unmodified
+`hydra-synth` 1.4.0 in Chromium 158 with SwiftShader WebGL. `osc(4, 0.1,
+1.2).out()` produced 30 distinct frames at 320×180, with 230,400 bytes per
+frame. Raw data: `target/phase0-hydra-capture.json`.
+
+Capture (`gl.readPixels` plus `tick`) was p50 1.10 ms and p95 1.40 ms; the
+Playwright evaluate round-trip was p50 7.26 ms and p95 12.69 ms; conversion of
+a 32×18 sample in Node was mean 0.055 ms. These are software-WebGL numbers on
+one Linux machine with a three-frame warm-up, not GPU or production-worker
+estimates. The first frame after warm-up still produced a 16.7 ms capture
+outlier.
+
+**Strudel compatibility was also validated.** The operator approved installing
+`@strudel/hydra` 1.2.6 and `@strudel/core` 1.3.0 locally (AGPL-3.0-or-later,
+with `@strudel/draw` and `@strudel/pattern` transitive). A second harness serves
+the harness directory over a local HTTP server with an import map and loads the
+modules as ESM in Chromium. After setting an explicit Strudel time source,
+`initHydra()` created the Hydra canvas and exposed synthesis functions;
+`H(reify(0.42))()` returned 0.42; one `osc().out()` frame was rendered; and
+`clearHydra()` removed the canvas. No browser or remote script was fetched.
+Raw data: `target/phase0-strudel-validation.json`.
 
 ### Unverified / open
 
 - Whether headless Chromium or a native Node WebGL runtime gives reliable
-  WebGL contexts on Linux and macOS without a GPU.
-- Frame capture cost, pixel-format conversion and GPU readback behaviour.
-- Actual compatibility of current Hydra examples and Strudel `initHydra()` /
-  `H()` workflows.
+  WebGL contexts on macOS; Linux works with SwiftShader software rendering.
+- Hardware-GPU readback, full-frame transfer to the engine and conversion cost
+  beyond the 32×18 sample.
+- Broader Hydra examples beyond the `osc().out()` smoke test; `initHydra()` and
+  `H()` themselves are validated on Linux.
 - Resource limits, crash recovery and execution timeouts for the worker.
 - Whether AGPL-licensed Hydra components can be used in the intended
   distribution model. This needs legal review; a process boundary is not a
@@ -259,25 +291,25 @@ packages were installed and no Hydra code was executed.
 
 ### Recommendation
 
-Defer the permanent Hydra execution decision (ADR-0004). Build a small
-throwaway harness for both candidate strategies after dependency approval,
-then choose based on measured compatibility and frame-capture cost. Keep Hydra
+Keep the permanent Hydra execution decision deferred (ADR-0004). Chromium
+capture and Strudel `initHydra()` / `H()` now have executed evidence; the native
+WebGL strategy remains untested and needs its license clarified. Keep Hydra
 behind a process and protocol boundary in either case.
 
 ## 5. Dependency and license investigation
 
-No third-party dependency is used by the current prototypes: Rust code uses
-the standard library only, and the Node probe uses built-in modules only.
-Nothing has been vendored or redistributed.
+Rust prototypes use the standard library only, and the Node probe uses built-in
+modules only. The approved throwaway Hydra harness installs packages locally;
+`node_modules/` is gitignored and nothing has been vendored or redistributed.
 
 | Candidate | Purpose | License evidence | Status |
 |---|---|---|---|
-| `hydra-synth` | Hydra engine | AGPL / AGPL-3.0-or-later | Not installed; legal review required |
+| `hydra-synth` | Hydra engine | AGPL v3.0 license text verified | Installed locally for throwaway harness; legal review required |
 | `@strudel/hydra` | Strudel Hydra bridge | AGPL-3.0-or-later | Not installed |
 | `@strudel/core` | Strudel adapter host | AGPL-3.0-or-later | Not installed |
-| `regl` | WebGL helper used by Hydra | MIT | Transitive only; not installed here |
+| `regl` | WebGL helper used by Hydra | MIT license text verified | Transitive, installed locally via `hydra-synth` |
 | `@onirenaud/node-webgl` | Headless WebGL candidate | `SEE LICENSE IN LICENSE` | Not installed; manual review required |
-| `playwright` | Headless Chromium automation candidate | Apache-2.0 | Not installed |
+| `playwright-core` | Headless Chromium automation | Apache-2.0 license text verified | Installed locally; uses system Chromium |
 
 The project's own license remains unchosen. Do not publish packages or claim
 redistribution rights. See `docs/licensing/third-party-notes.md`.
@@ -303,22 +335,24 @@ redistribution rights. See `docs/licensing/third-party-notes.md`.
 |---|---|
 | Terminal graphics prototype | Encoding tested; **direct visual checks passed in Kitty and Ghostty on macOS and Linux**, reuse/placement checks passed on Linux; tmux deferred (ADR-0005) |
 | Ghostty and Kitty compatibility | Documented and visually verified on macOS and Linux without tmux |
-| CPU rendering prototype | Complete, tested, benchmarked; buffer reuse and pipeline-to-sink measured |
-| Hydra execution prototype | Environment probe complete; execution pending |
-| Strudel Hydra compatibility report | Documented from official sources; runtime validation pending |
-| Performance baseline | CPU generation and pipeline-to-sink baselines recorded; terminal transfer and end-to-end baseline pending |
-| Dependency and license investigation | Initial findings recorded; legal review pending |
+| CPU rendering prototype | Complete, tested, benchmarked; buffer reuse, pipeline-to-sink and real-terminal writes measured |
+| Hydra execution prototype | Chromium/SwiftShader harness executes unmodified Hydra and captures frames; native WebGL strategy untested |
+| Strudel Hydra compatibility | `initHydra()` and `H()` validated at runtime in Chromium; broader examples not tested |
+| Performance baseline | CPU generation, pipeline and terminal-write baselines recorded; methodology defined in `docs/development/performance-methodology.md`; decode/display and end-to-end baseline pending |
+| Dependency and license investigation | Approved local Hydra and Strudel packages installed; license texts recorded; legal review pending |
 | Architecture decisions | ADRs 0001–0005 recorded |
-| Critical assumptions demonstrated | **Not yet** — Phase 0 gate remains open |
+| Critical assumptions demonstrated | **Partially** — terminal graphics, Hydra execution and Strudel `initHydra()`/`H()` demonstrated; native WebGL, licensing and end-to-end metrics remain open, so the gate stays open |
 
 ## 8. Next steps
 
 1. tmux work is deferred to a later version (ADR-0005). All other 0.1 checks
-   are complete; proceed to the remaining Phase 0 items.
-2. Request approval for a minimal headless execution dependency, then test both
-   Hydra strategies with frame capture.
-3. Validate `initHydra()` and `H()` against the current Strudel runtime.
-4. Measure terminal transfer and end-to-end presentation latency, then define
-   reference hardware and a repeatable methodology. Generation, encoding and
-   write-to-sink baselines already exist.
-5. Review this report; only then create the Phase 1 `crates/` workspace.
+   are complete.
+2. Compare the native WebGL strategy, whose license needs clarification, before
+   selecting a permanent execution environment. Do not revisit ADR-0004 until
+   that comparison and the licensing review exist.
+3. Measure terminal decoding/display cost and end-to-end presentation latency.
+   Reference hardware and methodology are defined; IPC and event metrics wait
+   for the Phase 1 engine.
+4. Accept or reject the gate review in
+   `docs/architecture/phase-0-gate-review.md`; only then create the Phase 1
+   `crates/` workspace described in `docs/architecture/phase-1-plan.md`.

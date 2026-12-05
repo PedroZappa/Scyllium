@@ -11,12 +11,15 @@ make lint          # cargo clippy --workspace --all-targets -- -D warnings
 make bench         # CPU frame baseline -> target/phase0-baseline.json
 make bench-pipeline  # generation + encoding + sink write -> target/phase0-pipeline-baseline.json
 make probe-hydra   # read-only Hydra environment probe
+make probe-hydra-capture  # approved Chromium/Hydra capture harness
+make probe-strudel  # validate initHydra() and H() in Chromium
 make phase0        # full local validation via scripts/phase0.sh
 ```
 
 Makefile targets are thin wrappers around the authoritative test runners and
 the prototype binaries. `scripts/phase0.sh` performs the same checks in a
-single reproducible sequence.
+single reproducible sequence. Reference hardware, workloads and reporting
+rules are in [`performance-methodology.md`](performance-methodology.md).
 
 ## Release benchmark
 
@@ -33,6 +36,19 @@ cargo run --release --quiet -p kitty-graphics-probe --bin pipeline-bench \
 The pipeline benchmark writes to `io::sink`; it measures encoding and write
 cost, not terminal decoding or display. Its allocation counters are local to
 the benchmark binary and include transient allocations from encoding.
+
+## Hydra capture harness
+
+The Chromium capture harness is a throwaway experiment outside `crates/` and is
+not part of `make phase0`. It requires the operator-approved local dependencies
+in `prototypes/hydra-harness/` (installed with `npm install` in that directory)
+and uses the existing system Chromium; no browser is downloaded. Run it with
+`make probe-hydra-capture`; output goes to
+`target/phase0-hydra-capture.json`. `make probe-strudel` additionally validates
+Strudel `initHydra()` and `H()` using locally served ESM modules and writes
+`target/phase0-strudel-validation.json`. Neither harness is part of `make
+phase0`. Licenses and limitations are recorded in
+`docs/licensing/third-party-notes.md`.
 
 ## Terminal visual check
 

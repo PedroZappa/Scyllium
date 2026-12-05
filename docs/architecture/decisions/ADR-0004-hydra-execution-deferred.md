@@ -42,5 +42,10 @@ irreversible dependency decision based on documentation alone.
 
 ## Known limitations
 
-The local probe only reports available binaries and packages; it does not
-execute Hydra or validate frame capture.
+The original probe only reported available binaries and packages. A later
+throwaway harness executed unmodified Hydra in Chromium with SwiftShader and
+captured frames (`target/phase0-hydra-capture.json`), but this is evidence for
+one strategy on one Linux machine, not a permanent selection. A later harness also validated
+Strudel `initHydra()` / `H()` against the current runtime. Native WebGL,
+hardware GPU readback and licensing review remain open. The decision itself is
+unchanged.

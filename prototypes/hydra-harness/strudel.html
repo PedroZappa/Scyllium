@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Scyllium Strudel Hydra validation</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@strudel/hydra": "/node_modules/@strudel/hydra/dist/index.mjs",
+          "@strudel/core": "/node_modules/@strudel/core/dist/index.mjs",
+          "@strudel/draw": "/node_modules/@strudel/draw/dist/index.mjs",
+          "@strudel/pattern": "/node_modules/@strudel/pattern/dist/index.mjs",
+          "fraction.js": "/node_modules/fraction.js/dist/fraction.mjs"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <script type="module">
+      import { initHydra, H, clearHydra } from '@strudel/hydra';
+      import { reify, getTime, setTime } from '@strudel/core';
+
+      window.__strudel = { initHydra, H, clearHydra, reify, getTime, setTime };
+    </script>
+  </body>
+</html>

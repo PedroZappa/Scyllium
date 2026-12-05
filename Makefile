@@ -1,4 +1,4 @@
-.PHONY: help check fmt fmt-check lint bench bench-pipeline probe-hydra phase0 clean
+.PHONY: help check fmt fmt-check lint bench bench-pipeline probe-hydra probe-hydra-capture probe-strudel phase0 clean
 
 help:
 	@printf 'Targets:\n'
@@ -9,6 +9,8 @@ help:
 	@printf '  bench        Write a CPU frame baseline to target/phase0-baseline.json\n'
 	@printf '  bench-pipeline  Write a full-pipeline baseline to target/phase0-pipeline-baseline.json\n'
 	@printf '  probe-hydra  Report local Hydra execution capabilities (no installs)\n'
+	@printf '  probe-hydra-capture  Run the approved Chromium/Hydra capture harness\n'
+	@printf '  probe-strudel  Validate initHydra() and H() in headless Chromium\n'
 	@printf '  phase0       Run checks, benchmarks, and all local probes\n'
 	@printf '  clean        Remove build artifacts\n'
 
@@ -36,6 +38,14 @@ bench-pipeline:
 
 probe-hydra:
 	node prototypes/hydra/probe.mjs
+
+probe-hydra-capture:
+	@mkdir -p target
+	cd prototypes/hydra-harness && node harness.cjs > ../../target/phase0-hydra-capture.json
+
+probe-strudel:
+	@mkdir -p target
+	cd prototypes/hydra-harness && node strudel-harness.cjs > ../../target/phase0-strudel-validation.json
 
 phase0:
 	./scripts/phase0.sh
