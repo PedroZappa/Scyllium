@@ -52,7 +52,7 @@ node prototypes/hydra/probe.mjs
 | `prototypes/kitty-graphics` | Kitty graphics encoder, capability heuristics, tmux wrapping, pipeline benchmark | Implemented, tested; direct visual checks passed; tmux deferred |
 | `prototypes/hydra` | Read-only Hydra execution environment probe | Implemented; execution tests pending |
 | `prototypes/hydra-harness` | Throwaway Chromium/Hydra and Strudel validation harnesses | Implemented; execution evidence recorded |
-| `crates/` | Engine, protocol, transport, timeline, render and presentation crates | Phases 1–2 complete; Phase 3 implementation complete, visual check pending |
+| `crates/` | Engine, protocol, transport, timeline, render and presentation crates | Phases 1–3 complete |
 | `docs/architecture` | Phase plan, feasibility report, decision records | Created |
 | `docs/licensing` | Third-party license findings | Created, not legal advice |
 | `scripts/phase0.sh` | Reusable Phase 0 validation script | Implemented |

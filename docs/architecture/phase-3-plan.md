@@ -1,6 +1,7 @@
 # Phase 3 — Rendering and terminal presentation
 
-- **Status:** Implementation complete; operator visual verification pending.
+- **Status:** Complete. Implementation and operator visual verification passed
+  on Linux in Kitty and Ghostty.
 - **Source of truth:** `SPEC.md` §12, §13 and §26 Phase 3.
 - **Decision record:** ADR-0009.
 
@@ -36,21 +37,19 @@ is caller-driven through monotonic timestamps and records skipped updates.
   1.89 ms, p95 2.25 ms / 1.99 ms. The sink does not measure terminal decoding
   or display.
 
-## Operator verification still required
+## Operator verification
 
-`./scripts/verify-phase3-presentation.sh kitty` and `... ghostty` must be run
-outside tmux in a real terminal. Add the `resize` mode for the resize acceptance
-item:
+The production path was checked by an operator outside tmux in both target
+terminals. `target/phase3-visual-resize-kitty-20261205T122510Z.json` (Kitty
+0.51.1) and `target/phase3-visual-resize-ghostty-20261205T122550Z.json` (Ghostty
+1.4.0+omarchy.2), both Linux x86_64, report `gradient_visible`, `updates_clean`,
+`cleanup_clean` and `terminal_usable` as `true`, with `all_passed: true`, over
+five resize updates with reused image ID 77.
 
-```sh
-./scripts/verify-phase3-presentation.sh kitty resize
-./scripts/verify-phase3-presentation.sh ghostty resize
-```
-
-The agent cannot observe rendering, so the acceptance items "frames are
-presented in Ghostty and Kitty" and "resize and cleanup work" stay open until
-`target/phase3-visual-*.json` and `target/phase3-visual-resize-*.json` reports
-are reviewed.
+These reports demonstrate that frames are presented in both terminals, that
+resize updates leave no stale frames, and that cleanup is clean. The standard
+`update` mode was not returned separately; it is redundant with the resize
+reports for these acceptance items.
 
 ## Out of scope
 
