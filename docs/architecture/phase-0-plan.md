@@ -35,11 +35,15 @@ check procedure.
 - [x] Verify visual output in Kitty on macOS. Kitty 0.51.1, Darwin arm64;
       operator-confirmed `all_passed: true` in
       `target/visual-check-kitty-20261204T170836Z.json`.
-- [ ] Verify visual output in Kitty on Linux.
+- [x] Verify visual output in Kitty on Linux. Kitty 0.51.1, Linux x86_64;
+      operator-confirmed `all_passed: true` in
+      `target/visual-check-kitty-20261205T102454Z.json`.
 - [x] Verify visual output in Ghostty 1.4+ on macOS. Ghostty 1.4.0, Darwin
       arm64; operator-confirmed `all_passed: true` in
       `target/visual-check-ghostty-20261204T170750Z.json`.
-- [ ] Verify visual output in Ghostty 1.4+ on Linux.
+- [x] Verify visual output in Ghostty 1.4+ on Linux. Ghostty 1.4.0+omarchy.2,
+      Linux x86_64; operator-confirmed `all_passed: true` in
+      `target/visual-check-ghostty-20261205T102350Z.json`.
 - [ ] Verify image reuse, placement reuse and update overhead in a real terminal.
 - [ ] Verify tmux passthrough and non-supporting-terminal fallback.
 

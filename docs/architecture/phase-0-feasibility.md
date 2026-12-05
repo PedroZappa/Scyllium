@@ -1,8 +1,9 @@
 # Phase 0 — Technical feasibility report
 
-**Status:** Scaffold created; local experiments executed; terminal-visual and
-Hydra-execution experiments still open. This document is a working report, not
-a Phase 0 acceptance decision.
+**Status:** Scaffold created; local experiments executed; terminal-visual checks
+passed in both target terminals on macOS and Linux; Hydra-execution experiments
+still open. This document is a working report, not a Phase 0 acceptance
+decision.
 
 **Scope:** Validate the highest-risk assumptions in `SPEC.md` §26 before
 creating the engine workspace under `crates/`.
@@ -20,7 +21,8 @@ Local environment (verified): macOS `aarch64`, 12 available parallelism,
 `rustc 1.100.0`, `cargo 1.100.0`, Node `v26.8.2`, npm `11.19.1`,
 Neovim `0.12.7`. Node probe found `chromium`, `kitty` and `ghostty`
 executables and an active `tmux` session; no Hydra, Strudel, WebGL or
-browser-automation packages are installed in this repository.
+browser-automation packages are installed in this repository. Linux `x86_64`
+checks used `rustc 1.100.1`, Kitty `0.51.1` and Ghostty `1.4.0+omarchy.2`.
 
 ## 2. Terminal graphics
 
@@ -76,15 +78,22 @@ date were discarded because the script did not echo answers and the operator
 disputed the recorded values. The emitted APC bytes were captured locally and
 decode to the expected RGBA8 gradient.
 
+**Operator visual checks also passed on Linux in both target terminals.**
+Reports: `target/visual-check-kitty-20261205T102454Z.json` (Kitty 0.51.1) and
+`target/visual-check-ghostty-20261205T102350Z.json` (Ghostty 1.4.0+omarchy.2),
+both on `x86_64`. Each reports `gradient_visible`, `updates_clean`,
+`cleanup_clean` and `terminal_usable` as `true`, with `all_passed: true`, for
+five frames with reused image ID 77 at operator-paced 800 ms intervals. Neither
+Linux run was inside tmux.
+
 This demonstrates direct APC transmission, continuous updates and cleanup on
-**macOS only**. Linux remains untested, and placement reuse, resize and tmux
-are separate open checks.
+**macOS and Linux**. Placement reuse, resize and tmux remain separate open
+checks.
 
 ### Unverified / open
 
-- Visual output on Linux in Kitty and Ghostty. macOS is now operator-confirmed.
 - Placement reuse, resize during rendering, and update overhead in a real
-  terminal. Image-ID reuse across five frames passed on macOS.
+  terminal. Image-ID reuse across five frames passed on macOS and Linux.
 - Whether direct APC or Unicode placeholders are the better Neovim/tmux path.
 - Authoritative capability detection: the prototype only reads environment
   variables. The specification supports a real query and reply over a PTY,
@@ -233,8 +242,8 @@ redistribution rights. See `docs/licensing/third-party-notes.md`.
 
 | Criterion | Status |
 |---|---|
-| Terminal graphics prototype | Encoding tested; **macOS visual check passed** in Kitty and Ghostty; Linux pending |
-| Ghostty and Kitty compatibility | Documented, not visually verified |
+| Terminal graphics prototype | Encoding tested; **visual checks passed in Kitty and Ghostty on macOS and Linux**; placement reuse and tmux pending |
+| Ghostty and Kitty compatibility | Documented and visually verified on macOS and Linux |
 | CPU rendering prototype | Complete, tested and benchmarked |
 | Hydra execution prototype | Environment probe complete; execution pending |
 | Strudel Hydra compatibility report | Documented from official sources; runtime validation pending |
@@ -245,8 +254,7 @@ redistribution rights. See `docs/licensing/third-party-notes.md`.
 
 ## 8. Next steps
 
-1. Run the same operator check in Kitty and Ghostty on Linux; then verify
-   placement reuse, resize during rendering and tmux passthrough.
+1. Verify placement reuse, resize during rendering and tmux passthrough.
 2. Request approval for a minimal headless execution dependency, then test both
    Hydra strategies with frame capture.
 3. Validate `initHydra()` and `H()` against the current Strudel runtime.
