@@ -68,10 +68,11 @@ Kitty APC encoding with chunking, placement, deletion and a support query;
 environment-based terminal detection and tmux passthrough wrapping (tmux
 presentation deferred per ADR-0005); a dependency-free Hydra environment probe;
 headless Hydra and Strudel validation harnesses; automated tests and baselines;
-the Phase 1a engine foundation with configuration, logging and lifecycle.
+the Phase 1 engine foundation with configuration, logging, lifecycle, and
+JSON-RPC request validation with capability dispatch.
 
-Planned, not implemented: JSON-RPC method dispatch and socket integration
-(Phases 1b–1d), the timeline, event system, module/scene systems, compositor,
+Planned, not implemented: Unix socket integration and lifecycle requests
+(Phases 1c–1d), the timeline, event system, module/scene systems, compositor,
 presentation backend,
 Neovim plugin, Strudel adapter, Hydra worker, audio analysis and diagnostics.
 

@@ -59,7 +59,7 @@ worker in separate processes.
 | `puppeteer` | Alternative automation candidate | Not resolved locally (npm cache permission error) | Re-check before approval |
 | `serde` 1.0.229 | JSON serialization for Phase 1 protocol | crates.io API: `MIT OR Apache-2.0` | Added to `scyllium-protocol` with `derive`, 2026-12-05 |
 | `serde_derive` 1.0.229 | Derive macros pulled in by `serde/derive` | crates.io API: `MIT OR Apache-2.0` | Added transitively, 2026-12-05 |
-| `serde_json` 1.0.154 | JSON test serialization for Phase 1 protocol | crates.io API: `MIT OR Apache-2.0` | Added as a dev-dependency; moves to runtime dependency in Phase 1b |
+| `serde_json` 1.0.154 | JSON parsing/serialization for Phase 1 protocol | crates.io API: `MIT OR Apache-2.0` | Added as a runtime dependency in Phase 1b |
 
 Evidence collected with `npm view <package> license --json` on 2026-12-04, the
 linked repositories in `docs/architecture/phase-0-feasibility.md`, installed

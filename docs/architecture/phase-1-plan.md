@@ -1,6 +1,6 @@
 # Phase 1 proposal — Core Runtime
 
-- **Status:** Phase 1a complete. Phases 1b–1d are not started.
+- **Status:** Phases 1a and 1b complete. Phases 1c–1d are not started.
 - **Source of truth:** `SPEC.md` §26 Phase 1 and its acceptance criteria.
 - **Decisions:** ADR-0006 and ADR-0007 accepted; JSON dependencies approved and
   added. No further dependency has been added.
@@ -42,13 +42,21 @@ recorded in ADR-0007.
   `cargo test --workspace`, clippy with `-D warnings` and `./scripts/phase0.sh`
   pass.
 
-### 1b — Protocol
+### 1b — Protocol (complete)
 
-- Define versioned JSON-RPC 2.0 request/response/error types.
-- Validate incoming messages and return explicit errors for malformed input.
-- Negotiate capabilities without exposing internal implementation details.
-- Exit criterion: unit tests cover valid messages, malformed messages, unknown
-  methods and version mismatch.
+- `scyllium-protocol` now parses and validates JSON-RPC 2.0 requests, dispatches
+  `scyllium.capabilities`, and serialises responses with exactly one of
+  `result` or `error`.
+- Explicit errors: -32700 malformed JSON, -32600 invalid request or wrong
+  `jsonrpc` version, -32601 unknown method. `serde_json` moved to a runtime
+  dependency.
+- Engine writes each non-shutdown stdin line through the protocol dispatcher
+  and emits the JSON response on stdout; `shutdown` remains an out-of-band
+  lifecycle request until Phase 1d.
+- Exit criterion verified by 8 protocol unit tests and
+  `crates/scyllium-engine/tests/headless.rs::capabilities_request_returns_a_json_response`.
+  `cargo test --workspace`, clippy with `-D warnings` and `./scripts/phase0.sh`
+  pass.
 
 ### 1c — Transport
 

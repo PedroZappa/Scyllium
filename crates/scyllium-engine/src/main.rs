@@ -1,9 +1,9 @@
 //! Headless engine entrypoint for Phase 1a.
 
 use scyllium_engine::{config::Config, lifecycle::Runtime, logging::Logger};
-use scyllium_protocol::{CAPABILITIES_METHOD, PROTOCOL_VERSION};
+use scyllium_protocol::{CAPABILITIES_METHOD, PROTOCOL_VERSION, dispatch_json};
 use scyllium_transport::MAX_LINE_BYTES;
-use std::io::{self, BufRead};
+use std::io::{self, BufRead, Write};
 use std::process;
 
 fn main() {
@@ -41,13 +41,19 @@ fn main() {
 
     logger.info(
         "engine",
-        "ready; write 'shutdown' to stdin or close it to stop",
+        "ready; write 'shutdown' to stdin, a JSON-RPC request, or close it to stop",
     );
     for line in io::stdin().lock().lines() {
         match line {
             Ok(line) if line.trim() == "shutdown" => break,
             Ok(line) if !line.trim().is_empty() => {
-                logger.warn("engine", &format!("ignoring stdin line: {line}"));
+                let response = dispatch_json(line.as_bytes());
+                if let Err(error) =
+                    writeln!(io::stdout(), "{response}").and_then(|_| io::stdout().flush())
+                {
+                    logger.error("engine", &format!("stdout write failed: {error}"));
+                    break;
+                }
             }
             Ok(_) => {}
             Err(error) => {
