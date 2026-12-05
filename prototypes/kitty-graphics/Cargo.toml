@@ -5,6 +5,11 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+# Local path dependency: the pipeline benchmark measures frame generation from
+# the frame-raster prototype together with APC encoding from this prototype.
+[dependencies]
+frame-raster-probe = { path = "../frame-raster" }
+
 [lib]
 name = "kitty_graphics"
 path = "src/lib.rs"
@@ -12,3 +17,7 @@ path = "src/lib.rs"
 [[bin]]
 name = "kitty-graphics-probe"
 path = "src/bin/probe.rs"
+
+[[bin]]
+name = "pipeline-bench"
+path = "src/bin/pipeline-bench.rs"

@@ -21,10 +21,11 @@ make help          # list available targets
 make check         # run all prototype unit tests
 make phase0        # format check, tests, lint, benchmarks, local probes
 make bench         # write CPU frame baseline to target/phase0-baseline.json
+make bench-pipeline  # write generation/encoding/write baseline to target/phase0-pipeline-baseline.json
 ```
 
-Visual check in a supported terminal (Kitty or Ghostty 1.4+; tmux requires
-passthrough):
+Visual check in a supported terminal (Kitty or Ghostty 1.4+, outside tmux; see
+ADR-0005):
 
 ```sh
 cargo run -p kitty-graphics-probe --bin kitty-graphics-probe -- \
@@ -45,7 +46,7 @@ node prototypes/hydra/probe.mjs
 | Path | Purpose | Status |
 |---|---|---|
 | `prototypes/frame-raster` | RGBA8 frame generation and CPU rasterization experiment | Implemented, tested, benchmarked |
-| `prototypes/kitty-graphics` | Kitty graphics encoder, capability heuristics, tmux wrapping | Implemented, tested; visual check pending |
+| `prototypes/kitty-graphics` | Kitty graphics encoder, capability heuristics, tmux wrapping, pipeline benchmark | Implemented, tested; direct visual checks passed; tmux deferred |
 | `prototypes/hydra` | Read-only Hydra execution environment probe | Implemented; execution tests pending |
 | `docs/architecture` | Phase plan, feasibility report, decision records | Created |
 | `docs/licensing` | Third-party license findings | Created, not legal advice |
@@ -60,8 +61,9 @@ the Phase 0 gate has been reviewed.
 
 Implemented: prototype RGBA8 frames, CPU primitives and alpha blending;
 Kitty APC encoding with chunking, placement, deletion and a support query;
-environment-based terminal detection and tmux passthrough wrapping; a
-dependency-free Hydra environment probe; automated tests and baselines.
+environment-based terminal detection and tmux passthrough wrapping (tmux
+presentation deferred per ADR-0005); a dependency-free Hydra environment probe;
+automated tests and baselines.
 
 Planned, not implemented: the Rust engine, JSON-RPC transport, lifecycle,
 timeline, event system, module/scene systems, compositor, presentation backend,

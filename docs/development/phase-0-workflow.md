@@ -9,6 +9,7 @@ make fmt           # rustfmt all Rust sources
 make fmt-check     # verify formatting without changing files
 make lint          # cargo clippy --workspace --all-targets -- -D warnings
 make bench         # CPU frame baseline -> target/phase0-baseline.json
+make bench-pipeline  # generation + encoding + sink write -> target/phase0-pipeline-baseline.json
 make probe-hydra   # read-only Hydra environment probe
 make phase0        # full local validation via scripts/phase0.sh
 ```
@@ -25,7 +26,13 @@ the default `make bench` uses an unoptimized build:
 ```sh
 cargo run --release --quiet -p frame-raster-probe --bin frame-raster-bench \
   > target/phase0-baseline-release.json
+cargo run --release --quiet -p kitty-graphics-probe --bin pipeline-bench \
+  > target/phase0-pipeline-baseline-release.json
 ```
+
+The pipeline benchmark writes to `io::sink`; it measures encoding and write
+cost, not terminal decoding or display. Its allocation counters are local to
+the benchmark binary and include transient allocations from encoding.
 
 ## Terminal visual check
 
@@ -37,14 +44,10 @@ cargo run -p kitty-graphics-probe --bin kitty-graphics-probe -- \
   --emit --width 160 --height 45 --frames 3 --id 7
 ```
 
-Under tmux, enable passthrough first:
-
-```sh
-tmux set -g allow-passthrough on
-```
-
-The driver detects `TMUX` from the environment and wraps each payload in the
-tmux passthrough envelope. Confirm that no stale image remains after it exits.
+Run this outside tmux. tmux presentation is deferred to a later version
+([ADR-0005](../architecture/decisions/ADR-0005-tmux-deferred.md)); the driver
+still contains a tmux passthrough wrapper for future work, but it is not a
+supported path in this version.
 
 A dry run is always safe in captured output:
 
@@ -63,11 +66,12 @@ an operator in a real terminal window using
 ./scripts/verify-terminal-graphics.sh ghostty
 ```
 
-The script refuses to run without a TTY, verifies the terminal identity, checks
-tmux passthrough, emits five update frames with a pause between them, asks for
-pass/fail answers, and writes `target/visual-check-<terminal>-<timestamp>.json`.
-Return that file to the agent; the corresponding plan item stays open until it
-is reviewed.
+The script refuses to run without a TTY, verifies the terminal identity, emits
+five update frames with a pause between them, asks for pass/fail answers, and
+writes `target/visual-check-<terminal>-<timestamp>.json`. It still records tmux
+state when present, but tmux runs are out of scope for this version. Return the
+report to the agent; the corresponding plan item stays open until it is
+reviewed.
 
 ## Adding tests
 

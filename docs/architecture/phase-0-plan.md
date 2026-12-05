@@ -45,10 +45,15 @@ check procedure.
       Linux x86_64; operator-confirmed `all_passed: true` in
       `target/visual-check-ghostty-20261205T102350Z.json`.
 - [ ] Verify image reuse, placement reuse and update overhead in a real terminal.
-- [ ] Verify tmux passthrough and non-supporting-terminal fallback.
+- [ ] **Deferred to a later version (ADR-0005):** tmux passthrough and
+      non-supporting-terminal fallback. tmux attempts failed; a protocol change
+      intended to fix them regressed the previously passing direct path and was
+      reverted. Direct output remains operator-verified in Kitty and Ghostty on
+      macOS and Linux.
 
 Exit criterion: continuous updates work in both target terminals without
-leaking stale images, or a documented alternative is selected.
+leaking stale images, or a documented alternative is selected. This is met by
+the direct path; tmux is explicitly out of scope per ADR-0005.
 
 Operator evidence required: `target/visual-check-kitty-<timestamp>.json` from
 macOS and Linux (and the Ghostty equivalent). The agent cannot observe terminal
@@ -59,11 +64,18 @@ rendering and must not mark these items complete without the returned report.
 - [x] RGBA8 frame buffer with width, height, sequence and timestamp metadata.
 - [x] Fill, rect, line, circle and straight-alpha blending with tests.
 - [x] Frame generation benchmark with recorded toolchain and hardware metadata.
-- [ ] Measure memory usage and buffer reuse under sustained load.
+- [x] Measure memory usage and buffer reuse under sustained load. Allocations,
+      peak outstanding bytes and timings for reused versus freshly allocated
+      buffers are in `target/phase0-pipeline-baseline.json` and its release
+      counterpart.
 - [ ] Measure encoding and terminal transfer as part of the full pipeline.
+      Encoding and a bounded write to `io::sink` are measured in the same
+      reports; actual terminal transfer, decoding and display are not and
+      remain open.
 
 Exit criterion: frame production is comfortably below the frame budget and
-bottlenecks are identified by measurement.
+bottlenecks are identified by measurement. Generation, encoding and write-to-
+sink are measured; terminal presentation is not yet part of the baseline.
 
 ### 0.3 Hydra compatibility
 

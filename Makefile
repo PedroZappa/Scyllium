@@ -1,4 +1,4 @@
-.PHONY: help check fmt fmt-check lint bench probe-hydra phase0 clean
+.PHONY: help check fmt fmt-check lint bench bench-pipeline probe-hydra phase0 clean
 
 help:
 	@printf 'Targets:\n'
@@ -7,6 +7,7 @@ help:
 	@printf '  fmt-check    Verify Rust formatting\n'
 	@printf '  lint         Run clippy with warnings denied\n'
 	@printf '  bench        Write a CPU frame baseline to target/phase0-baseline.json\n'
+	@printf '  bench-pipeline  Write a full-pipeline baseline to target/phase0-pipeline-baseline.json\n'
 	@printf '  probe-hydra  Report local Hydra execution capabilities (no installs)\n'
 	@printf '  phase0       Run checks, benchmarks, and all local probes\n'
 	@printf '  clean        Remove build artifacts\n'
@@ -27,6 +28,11 @@ bench:
 	@mkdir -p target
 	cargo run --quiet -p frame-raster-probe --bin frame-raster-bench > target/phase0-baseline.json
 	@printf 'Baseline: target/phase0-baseline.json\n'
+
+bench-pipeline:
+	@mkdir -p target
+	cargo run --quiet -p kitty-graphics-probe --bin pipeline-bench > target/phase0-pipeline-baseline.json
+	@printf 'Pipeline baseline: target/phase0-pipeline-baseline.json\n'
 
 probe-hydra:
 	node prototypes/hydra/probe.mjs

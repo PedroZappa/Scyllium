@@ -1,9 +1,10 @@
 # Phase 0 — Technical feasibility report
 
-**Status:** Scaffold created; local experiments executed; terminal-visual checks
-passed in both target terminals on macOS and Linux; Hydra-execution experiments
-still open. This document is a working report, not a Phase 0 acceptance
-decision.
+**Status:** Scaffold created; local experiments executed; direct terminal-visual
+checks passed in both target terminals on macOS and Linux; tmux support deferred
+to a later version (ADR-0005) after failed checks and a reverted fix;
+Hydra-execution experiments still open. This document is a working report, not
+a Phase 0 acceptance decision.
 
 **Scope:** Validate the highest-risk assumptions in `SPEC.md` §26 before
 creating the engine workspace under `crates/`.
@@ -87,14 +88,32 @@ five frames with reused image ID 77 at operator-paced 800 ms intervals. Neither
 Linux run was inside tmux.
 
 This demonstrates direct APC transmission, continuous updates and cleanup on
-**macOS and Linux**. Placement reuse, resize and tmux remain separate open
+**macOS and Linux**, without tmux. Placement reuse and resize remain open
 checks.
+
+**tmux support is deferred to a later version (ADR-0005).** The first tmux
+reports were discarded as contradictory. Later Kitty tmux reports
+(`target/visual-check-kitty-20261205T104004Z.json` and
+`target/visual-check-kitty-20261205T104102Z.json`) showed the image rendering but
+failed `updates_clean`, and sometimes `cleanup_clean`; no valid Ghostty tmux
+report was returned.
+
+A protocol-based correction — delete before retransmission, `a=t` for
+transmission only, and stable placement ID `p=1` — was implemented and tested at
+the byte level. It did not fix tmux and regressed the previously passing direct
+path: `target/visual-check-ghostty-20261205T104635Z.json` and
+`target/visual-check-kitty-20261205T104838Z.json` both report
+`updates_clean: false`, with Ghostty also reporting `terminal_usable: false`.
+The change was reverted. The prototype again uses the frame sequence verified
+by the four passing direct reports. The reason for the regression is
+unconfirmed; the restored sequence is known to work, not proven optimal.
 
 ### Unverified / open
 
 - Placement reuse, resize during rendering, and update overhead in a real
   terminal. Image-ID reuse across five frames passed on macOS and Linux.
-- Whether direct APC or Unicode placeholders are the better Neovim/tmux path.
+- tmux passthrough, Unicode placeholders and the non-supporting-terminal
+  fallback: deferred to a later version (ADR-0005), not verified in Phase 0.
 - Authoritative capability detection: the prototype only reads environment
   variables. The specification supports a real query and reply over a PTY,
   which the production backend must implement.
@@ -105,8 +124,8 @@ checks.
 
 Keep transmission encoding, placement and capability detection as separate
 components behind the Presentation Backend boundary. Do not let terminal
-detection become a core-runtime concern. Treat tmux support as an explicit
-capability with a documented fallback. Read the Ghostty security advisory
+detection become a core-runtime concern. Keep tmux deferred with a documented
+limitation (ADR-0005). Read the Ghostty security advisory
 before implementing parsing of any graphics replies.
 
 ## 3. CPU rasterization
@@ -134,18 +153,45 @@ These numbers measure **frame production only**. They do not include base64
 encoding, writing to the terminal, terminal decoding or display. They are not
 evidence that the end-to-end pipeline reaches 30 or 60 FPS.
 
+### Full pipeline and buffer reuse
+
+`prototypes/kitty-graphics/src/bin/pipeline-bench.rs` measures generation, APC
+encoding and a write into `io::sink` for the same 320×180, 300-frame workload.
+A local counting allocator records allocation totals and peak outstanding
+bytes, comparing one reused frame buffer with a fresh `Frame` per frame. Raw
+data: `target/phase0-pipeline-baseline.json` and
+`target/phase0-pipeline-baseline-release.json`. Hardware: Linux `x86_64`,
+24 available parallelism, rustc 1.100.1.
+
+| Build | Mode | Generate | Encode | Write to sink | Total mean | Total p95 | Allocated | Peak outstanding |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Debug | Reuse | 3.147 ms | 2.142 ms | ~0 ms | 5.289 ms | 5.379 ms | 441.9 MiB | 0.89 MiB |
+| Debug | Allocate | 3.199 ms | 2.177 ms | ~0 ms | 5.377 ms | 5.435 ms | 507.9 MiB | 1.11 MiB |
+| Release | Reuse | 0.315 ms | 0.278 ms | ~0 ms | 0.593 ms | 0.624 ms | 441.9 MiB | 0.89 MiB |
+| Release | Allocate | 0.336 ms | 0.289 ms | ~0 ms | 0.625 ms | 0.641 ms | 507.9 MiB | 1.11 MiB |
+
+Reuse removes about 66 MiB of allocation volume over 300 frames and lowers
+peak outstanding bytes by about 0.2 MiB, but changes mean latency by roughly
+1–2%. Generation dominates debug time; generation and encoding are comparable
+in release. `io::sink` does not measure terminal transfer, decoding,
+composition or display, so these figures are **not** end-to-end frame-rate
+evidence.
+
 ### Documented / assumption
 
 - RGBA8 with explicit width, height, color space and alpha semantics matches
   the Frame Provider sketch in `SPEC.md` §12.
-- The production renderer will likely need buffer reuse and bounded frame
-  queues; the prototype allocates a fresh buffer per frame deliberately.
+- The production renderer will likely need bounded frame queues. The baseline
+  prototype allocates a fresh buffer per frame; the benchmark also measures a
+  reused-buffer mode, which reduces allocation volume but shows no clear
+  latency benefit.
 
 ### Recommendation
 
-Adopt RGBA8 as the initial common frame format. Add buffer reuse only when end-
-to-end measurements justify it. Benchmark the complete pipeline (generation →
-composition → encode → terminal) before claiming frame-rate targets.
+Adopt RGBA8 as the initial common frame format. Buffer reuse reduces allocation
+churn but has not shown a latency win, so do not add complexity for speed on
+this evidence. Benchmark the complete pipeline (generation → composition →
+encode → terminal transfer and display) before claiming frame-rate targets.
 
 ## 4. Hydra compatibility
 
@@ -242,21 +288,24 @@ redistribution rights. See `docs/licensing/third-party-notes.md`.
 
 | Criterion | Status |
 |---|---|
-| Terminal graphics prototype | Encoding tested; **visual checks passed in Kitty and Ghostty on macOS and Linux**; placement reuse and tmux pending |
-| Ghostty and Kitty compatibility | Documented and visually verified on macOS and Linux |
-| CPU rendering prototype | Complete, tested and benchmarked |
+| Terminal graphics prototype | Encoding tested; **direct visual checks passed in Kitty and Ghostty on macOS and Linux**; tmux deferred (ADR-0005), placement reuse pending |
+| Ghostty and Kitty compatibility | Documented and visually verified on macOS and Linux without tmux |
+| CPU rendering prototype | Complete, tested, benchmarked; buffer reuse and pipeline-to-sink measured |
 | Hydra execution prototype | Environment probe complete; execution pending |
 | Strudel Hydra compatibility report | Documented from official sources; runtime validation pending |
-| Performance baseline | CPU generation baseline recorded; end-to-end baseline pending |
+| Performance baseline | CPU generation and pipeline-to-sink baselines recorded; terminal transfer and end-to-end baseline pending |
 | Dependency and license investigation | Initial findings recorded; legal review pending |
-| Architecture decisions | ADRs 0001–0004 recorded |
+| Architecture decisions | ADRs 0001–0005 recorded |
 | Critical assumptions demonstrated | **Not yet** — Phase 0 gate remains open |
 
 ## 8. Next steps
 
-1. Verify placement reuse, resize during rendering and tmux passthrough.
+1. Verify placement reuse and resize during rendering. tmux work is deferred to
+   a later version (ADR-0005).
 2. Request approval for a minimal headless execution dependency, then test both
    Hydra strategies with frame capture.
 3. Validate `initHydra()` and `H()` against the current Strudel runtime.
-4. Measure the complete frame pipeline and record the methodology.
+4. Measure terminal transfer and end-to-end presentation latency, then define
+   reference hardware and a repeatable methodology. Generation, encoding and
+   write-to-sink baselines already exist.
 5. Review this report; only then create the Phase 1 `crates/` workspace.

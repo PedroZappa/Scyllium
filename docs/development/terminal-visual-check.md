@@ -8,11 +8,13 @@ not mark a visual item complete on its own.
 
 - Repository checked out with Rust 1.100+ available.
 - Kitty 0.51+ for the Kitty check; Ghostty 1.4+ for the Ghostty check.
-- If inside tmux: `tmux set -g allow-passthrough on` before starting.
+- Run outside tmux. Multiplexed presentation is not supported in this version
+  ([ADR-0005](../architecture/decisions/ADR-0005-tmux-deferred.md)).
 
 ## Procedure
 
-1. Open a Kitty (or Ghostty) terminal window on the target platform.
+1. Open a Kitty (or Ghostty) terminal window on the target platform, outside
+   tmux.
 2. From the repository root, run:
 
 ```sh
@@ -31,13 +33,16 @@ not mark a visual item complete on its own.
    and return it to the agent.
 
 Run this on both macOS and Linux for Kitty, and on macOS and Linux for Ghostty
-if both are available. Each run produces a separate timestamped report.
+if both are available. Each run produces a separate timestamped report. The
+script still detects tmux, but a report produced inside tmux does not complete a
+Phase 0 item; tmux is deferred to a later version.
 
 ## What the report contains
 
 - Terminal identity and version, OS, architecture and tmux passthrough state.
 - Frame count, image ID and operator answers for gradient visibility, clean
-  updates, cleanup, terminal usability and (inside tmux) tmux rendering.
+  updates, cleanup and terminal usability; tmux rendering is recorded when
+  present but is out of scope for this version.
 - `all_passed`, which is true only when every operator answer was positive.
 
 ## Safety properties

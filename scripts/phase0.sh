@@ -17,6 +17,9 @@ echo "== frame baseline =="
 mkdir -p target
 cargo run --quiet -p frame-raster-probe --bin frame-raster-bench > target/phase0-baseline.json
 
+echo "== pipeline baseline =="
+cargo run --quiet -p kitty-graphics-probe --bin pipeline-bench > target/phase0-pipeline-baseline.json
+
 echo "== hydra environment probe =="
 node prototypes/hydra/probe.mjs
 
