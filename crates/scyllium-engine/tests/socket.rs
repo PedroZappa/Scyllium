@@ -23,7 +23,10 @@ fn query(listener: &SocketListener, line: &str) -> String {
     client.shutdown(Shutdown::Write).expect("shutdown write");
 
     let mut server = listener.accept().expect("accept");
-    serve_connection(&mut server, |request| dispatch_json(request).into_bytes()).expect("serve");
+    serve_connection(&mut server, |request| {
+        dispatch_json(request, "running").into_bytes()
+    })
+    .expect("serve");
 
     let mut response = String::new();
     BufReader::new(&client)

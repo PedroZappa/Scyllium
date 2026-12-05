@@ -351,8 +351,8 @@ redistribution rights. See `docs/licensing/third-party-notes.md`.
    selecting a permanent execution environment. Do not revisit ADR-0004 until
    that comparison and the licensing review exist.
 3. Measure terminal decoding/display cost and end-to-end presentation latency.
-   Reference hardware and methodology are defined; IPC and event metrics wait
-   for the Phase 1 engine.
+   Reference hardware and methodology are defined. The Phase 1 engine now
+   enables IPC latency measurement; event metrics wait for Phase 2.
 4. Accept or reject the gate review in
    `docs/architecture/phase-0-gate-review.md`; only then create the Phase 1
    `crates/` workspace described in `docs/architecture/phase-1-plan.md`.

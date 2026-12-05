@@ -4,11 +4,13 @@
 //! `scyllium-transport`; runtime lifecycle lives in `scyllium-engine`.
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub const JSONRPC_VERSION: &str = "2.0";
 pub const PROTOCOL_VERSION: u32 = 1;
 pub const CAPABILITIES_METHOD: &str = "scyllium.capabilities";
+pub const STATUS_METHOD: &str = "scyllium.status";
+pub const SHUTDOWN_METHOD: &str = "scyllium.shutdown";
 
 pub mod error_code {
     pub const PARSE_ERROR: i64 = -32700;
@@ -116,35 +118,75 @@ pub fn parse_request(line: &[u8]) -> Result<Request, Error> {
     Ok(request)
 }
 
-/// Dispatches a parsed request. Only capability negotiation is available in
-/// Phase 1b; lifecycle methods belong to Phase 1d.
-pub fn dispatch(request: Request) -> Response<Capabilities> {
-    if request.method == CAPABILITIES_METHOD {
-        Response::ok(request.id, Capabilities::default())
-    } else {
-        Response::err(
+/// Side effect requested by a client. The protocol crate never performs it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    None,
+    Shutdown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dispatched {
+    pub response: Response<Value>,
+    pub action: Action,
+}
+
+/// Dispatches a parsed request. `state` is supplied by the engine so the
+/// protocol crate does not own runtime state.
+pub fn dispatch_request(request: Request, state: &str) -> Dispatched {
+    let response = match request.method.as_str() {
+        CAPABILITIES_METHOD => Response::ok(
+            request.id,
+            serde_json::to_value(Capabilities::default()).expect("capabilities are serializable"),
+        ),
+        STATUS_METHOD => Response::ok(
+            request.id,
+            json!({ "state": state, "protocol_version": PROTOCOL_VERSION }),
+        ),
+        SHUTDOWN_METHOD => {
+            return Dispatched {
+                response: Response::ok(request.id, json!({ "state": "stopping" })),
+                action: Action::Shutdown,
+            };
+        }
+        _ => Response::err(
             request.id,
             Error::new(
                 error_code::METHOD_NOT_FOUND,
                 format!("unknown method: {}", request.method),
             ),
-        )
+        ),
+    };
+    Dispatched {
+        response,
+        action: Action::None,
     }
 }
 
-/// Parses, validates and dispatches one line, always returning a JSON response.
-pub fn dispatch_json(line: &[u8]) -> String {
-    let response = match parse_request(line) {
-        Ok(request) => dispatch(request),
-        Err(error) => Response::err(Value::Null, error),
-    };
-    serde_json::to_string(&response).expect("response is always serializable")
+/// Parses, validates and dispatches one line, including explicit parse errors.
+pub fn dispatch_bytes(line: &[u8], state: &str) -> Dispatched {
+    match parse_request(line) {
+        Ok(request) => dispatch_request(request, state),
+        Err(error) => Dispatched {
+            response: Response::err(Value::Null, error),
+            action: Action::None,
+        },
+    }
+}
+
+/// Serializes a response for a transport that must not know JSON-RPC rules.
+pub fn serialize_response(response: &Response<Value>) -> String {
+    serde_json::to_string(response).expect("response is always serializable")
+}
+
+/// Convenience wrapper returning only the serialized JSON response.
+pub fn dispatch_json(line: &[u8], state: &str) -> String {
+    serialize_response(&dispatch_bytes(line, state).response)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn capabilities_report_version_and_method() {
@@ -157,20 +199,21 @@ mod tests {
     fn valid_capabilities_request_returns_result() {
         let request = Request::capabilities(json!(7));
         assert!(request.is_valid());
-        let response = dispatch(request);
-        assert_eq!(response.id, json!(7));
+        let dispatched = dispatch_request(request, "running");
+        assert_eq!(dispatched.response.id, json!(7));
         assert_eq!(
-            response.result.expect("result").protocol_version,
-            PROTOCOL_VERSION
+            dispatched.response.result.expect("result")["protocol_version"],
+            json!(PROTOCOL_VERSION)
         );
-        assert!(response.error.is_none());
+        assert!(dispatched.response.error.is_none());
+        assert_eq!(dispatched.action, Action::None);
     }
 
     #[test]
     fn malformed_json_returns_parse_error() {
         let error = parse_request(b"{not json}").expect_err("parse error");
         assert_eq!(error.code, error_code::PARSE_ERROR);
-        assert!(dispatch_json(b"{not json}").contains("-32700"));
+        assert!(dispatch_json(b"{not json}", "running").contains("-32700"));
     }
 
     #[test]
@@ -190,13 +233,33 @@ mod tests {
     #[test]
     fn unknown_method_returns_method_not_found() {
         let line = br#"{"jsonrpc":"2.0","id":2,"method":"scyllium.unknown"}"#;
-        let response = dispatch(parse_request(line).expect("valid request"));
+        let dispatched = dispatch_request(parse_request(line).expect("valid request"), "running");
         assert_eq!(
-            response.error.expect("error").code,
+            dispatched.response.error.expect("error").code,
             error_code::METHOD_NOT_FOUND
         );
-        assert_eq!(response.id, json!(2));
-        assert!(response.result.is_none());
+        assert_eq!(dispatched.response.id, json!(2));
+        assert!(dispatched.response.result.is_none());
+    }
+
+    #[test]
+    fn status_returns_engine_supplied_state() {
+        let line = br#"{"jsonrpc":"2.0","id":3,"method":"scyllium.status"}"#;
+        let dispatched = dispatch_bytes(line, "running");
+        assert_eq!(
+            dispatched.response.result.expect("result")["state"],
+            json!("running")
+        );
+        assert_eq!(dispatched.action, Action::None);
+    }
+
+    #[test]
+    fn shutdown_requests_an_action() {
+        let line = br#"{"jsonrpc":"2.0","id":4,"method":"scyllium.shutdown"}"#;
+        let dispatched = dispatch_bytes(line, "running");
+        assert_eq!(dispatched.action, Action::Shutdown);
+        assert_eq!(dispatched.response.id, json!(4));
+        assert!(dispatched.response.error.is_none());
     }
 
     #[test]

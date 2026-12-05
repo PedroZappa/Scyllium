@@ -69,11 +69,10 @@ environment-based terminal detection and tmux passthrough wrapping (tmux
 presentation deferred per ADR-0005); a dependency-free Hydra environment probe;
 headless Hydra and Strudel validation harnesses; automated tests and baselines;
 the Phase 1 engine foundation with configuration, logging, lifecycle,
-JSON-RPC request validation with capability dispatch, and bounded Unix socket
-transport.
+JSON-RPC request validation, capability/status/shutdown dispatch, and a bounded
+Unix socket control endpoint.
 
-Planned, not implemented: engine-side socket serving and lifecycle requests
-(Phase 1d), the timeline, event system, module/scene systems, compositor,
+Planned, not implemented: the timeline, event system, module/scene systems, compositor,
 presentation backend,
 Neovim plugin, Strudel adapter, Hydra worker, audio analysis and diagnostics.
 

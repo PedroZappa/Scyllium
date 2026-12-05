@@ -1,6 +1,6 @@
 # Phase 1 proposal — Core Runtime
 
-- **Status:** Phases 1a–1c complete. Phase 1d is not started.
+- **Status:** Phase 1 complete. Phases 1a–1d are implemented and verified.
 - **Source of truth:** `SPEC.md` §26 Phase 1 and its acceptance criteria.
 - **Decisions:** ADR-0006 and ADR-0007 accepted; JSON dependencies approved and
   added. No further dependency has been added.
@@ -74,11 +74,21 @@ recorded in ADR-0007.
   `cargo test --workspace`, clippy with `-D warnings` and `./scripts/phase0.sh`
   pass.
 
-### 1d — Runtime integration
+### 1d — Runtime integration (complete)
 
-- Wire protocol and transport into engine lifecycle.
-- Support lifecycle requests and status queries; add initial diagnostics.
-- Exit criterion: all Phase 1 acceptance criteria pass in headless mode.
+- The engine binds the configured Unix socket at startup and serves JSON-RPC
+  requests on it while also accepting control lines on stdin.
+- `scyllium.status` reports the engine-supplied lifecycle state;
+  `scyllium.shutdown` returns a response and requests clean shutdown. The
+  transport honours a stop signal mid-connection, so a client need not close
+  its write side to shut the engine down.
+- Invalid messages produce explicit JSON-RPC errors; a disconnected client does
+  not stop the engine; the socket path is removed on exit.
+- Exit criterion verified by `crates/scyllium-engine/tests/control.rs` and the
+  headless stdin tests. Manual check: status returned `state: running`, shutdown
+  returned `state: stopping`, exit code 0 and socket path removed.
+- `cargo test --workspace`, clippy with `-D warnings` and `./scripts/phase0.sh`
+  pass.
 
 ## Phase 1 acceptance criteria (from `SPEC.md`)
 

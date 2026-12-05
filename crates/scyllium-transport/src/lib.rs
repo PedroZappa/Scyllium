@@ -5,6 +5,7 @@
 
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub const MAX_LINE_BYTES: usize = 1024 * 1024;
 
@@ -116,6 +117,22 @@ impl SocketListener {
             .map_err(|error| TransportError::Io(error.to_string()))?;
         Ok(stream)
     }
+
+    pub fn set_nonblocking(&self, value: bool) -> Result<(), TransportError> {
+        self.listener
+            .set_nonblocking(value)
+            .map_err(|error| TransportError::Io(error.to_string()))
+    }
+
+    pub fn accept_nonblocking(
+        &self,
+    ) -> Result<Option<std::os::unix::net::UnixStream>, TransportError> {
+        match self.listener.accept() {
+            Ok((stream, _)) => Ok(Some(stream)),
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
+            Err(error) => Err(TransportError::Io(error.to_string())),
+        }
+    }
 }
 
 #[cfg(unix)]
@@ -142,29 +159,55 @@ impl Drop for SocketListener {
 #[cfg(unix)]
 pub fn serve_connection<F>(
     stream: &mut std::os::unix::net::UnixStream,
-    mut handler: F,
+    handler: F,
 ) -> Result<(), TransportError>
 where
     F: FnMut(&[u8]) -> Vec<u8>,
 {
-    use std::io::{Read, Write};
+    serve_connection_until(stream, handler, || false)
+}
 
+/// Like `serve_connection`, but stops between reads when `should_stop` is true.
+#[cfg(unix)]
+pub fn serve_connection_until<F, S>(
+    stream: &mut std::os::unix::net::UnixStream,
+    mut handler: F,
+    mut should_stop: S,
+) -> Result<(), TransportError>
+where
+    F: FnMut(&[u8]) -> Vec<u8>,
+    S: FnMut() -> bool,
+{
+    use std::io::{ErrorKind, Read, Write};
+
+    stream
+        .set_nonblocking(true)
+        .map_err(|error| TransportError::Io(error.to_string()))?;
     let mut buffer = LineBuffer::new();
     let mut chunk = [0u8; 4096];
     loop {
-        let read = stream
-            .read(&mut chunk)
-            .map_err(|error| TransportError::Io(error.to_string()))?;
-        if read == 0 {
+        if should_stop() {
             return Ok(());
         }
-        for line in buffer.push(&chunk[..read])? {
-            let response = handler(&line);
-            stream
-                .write_all(&response)
-                .and_then(|_| stream.write_all(b"\n"))
-                .and_then(|_| stream.flush())
-                .map_err(|error| TransportError::Io(error.to_string()))?;
+        match stream.read(&mut chunk) {
+            Ok(0) => return Ok(()),
+            Ok(read) => {
+                for line in buffer.push(&chunk[..read])? {
+                    let response = handler(&line);
+                    stream
+                        .write_all(&response)
+                        .and_then(|_| stream.write_all(b"\n"))
+                        .and_then(|_| stream.flush())
+                        .map_err(|error| TransportError::Io(error.to_string()))?;
+                    if should_stop() {
+                        return Ok(());
+                    }
+                }
+            }
+            Err(error) if error.kind() == ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(error) => return Err(TransportError::Io(error.to_string())),
         }
     }
 }
@@ -281,6 +324,34 @@ mod tests {
             serve_connection(&mut server, |line| line.to_vec()),
             Err(TransportError::EmptyLine)
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn serving_stops_on_signal_without_peer_close() {
+        use std::io::Write;
+        use std::os::unix::net::UnixStream;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let path = test_socket_path("stop-signal");
+        let listener = SocketListener::bind(&path).expect("bind");
+        let mut client = UnixStream::connect(listener.path()).expect("connect");
+        client.write_all(b"request\n").expect("write request");
+
+        let mut server = listener.accept().expect("accept");
+        let stop = Arc::new(AtomicBool::new(false));
+        let handler_stop = stop.clone();
+        serve_connection_until(
+            &mut server,
+            |line| {
+                handler_stop.store(true, Ordering::Relaxed);
+                line.to_vec()
+            },
+            || stop.load(Ordering::Relaxed),
+        )
+        .expect("serve");
+        assert!(stop.load(Ordering::Relaxed));
     }
 
     #[cfg(unix)]

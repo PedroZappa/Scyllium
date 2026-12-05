@@ -1,7 +1,7 @@
 # Phased implementation plan
 
-Status: Phase 0 gate accepted with documented gaps. Phases 1a–1c are complete;
-Phase 1d and later phases are not implemented.
+Status: Phase 0 gate accepted with documented gaps. Phase 1 is complete;
+Phases 2–9 are not implemented.
 
 This plan restates the roadmap in `SPEC.md` §26 as executable checkpoints.
 Phase acceptance criteria must be verified before the next phase starts.
@@ -12,7 +12,7 @@ Deviations must be recorded in an ADR or in the feasibility report.
 | Phase | Objective | Exit criteria (summary) | Status |
 |---|---|---|---|
 | 0 | Validate terminal graphics, CPU frames, Hydra execution and performance | Critical assumptions demonstrated or alternatives documented | Gate accepted with gaps |
-| 1 | Rust core runtime, config, logging, JSON-RPC over Unix socket, lifecycle, headless mode | Independent start; status query; invalid messages produce errors; safe disconnect | 1a–1c complete; 1d not started |
+| 1 | Rust core runtime, config, logging, JSON-RPC over Unix socket, lifecycle, headless mode | Independent start; status query; invalid messages produce errors; safe disconnect | Complete |
 | 2 | Monotonic clock, musical time, normalized events, subscriptions, bounded queues | Event ordering and latest-value channels deterministic in tests | Not started |
 | 3 | Frame Provider, CPU renderer, composition, Kitty backend | Native output in Ghostty/Kitty; resize and cleanup verified | Not started |
 | 4 | Neovim Lua client | Start/connect/reconnect; lightweight presentation management | Not started |
