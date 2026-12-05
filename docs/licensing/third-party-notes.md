@@ -12,8 +12,13 @@ redistributed in this repository.
 | Node built-in modules | Node v26.8.2 | Node.js license | Not vendored |
 
 The Rust prototypes and the read-only Hydra probe were written for this project
-and use no external crates or npm packages. One approved throwaway harness now
-uses local npm packages; it is not vendored or bundled.
+and use no external crates or npm packages. The Phase 1 crates use the approved
+`serde` family listed below, with transitive crates recorded in `Cargo.lock`.
+One approved throwaway harness uses local npm packages; it is not vendored or
+bundled. The approved serde stack pulls in additional transitive crates
+(`itoa`, `memchr`, `proc-macro2`, `quote`, `serde_core`, `syn`,
+`unicode-ident`, `zmij`), recorded in `Cargo.lock`; their individual licences
+have not been audited here and no redistribution is planned.
 
 ## Approved local experiments (2026-12-05)
 
@@ -52,9 +57,9 @@ worker in separate processes.
 | `@onirenaud/node-webgl` | Headless WebGL candidate | npm metadata: `SEE LICENSE IN LICENSE` | Manual inspection of LICENSE required |
 | `playwright` | Headless Chromium automation candidate | npm metadata: `Apache-2.0` | Review before approval |
 | `puppeteer` | Alternative automation candidate | Not resolved locally (npm cache permission error) | Re-check before approval |
-| `serde` 1.0.229 | JSON serialization for Phase 1 protocol | crates.io API: `MIT OR Apache-2.0` | Approved 2026-12-05 with `derive`; not yet added |
-| `serde_derive` 1.0.229 | Derive macros pulled in by `serde/derive` | crates.io API: `MIT OR Apache-2.0` | Approved 2026-12-05 as transitive; not yet added |
-| `serde_json` 1.0.154 | JSON parsing/writing for Phase 1 protocol | crates.io API: `MIT OR Apache-2.0` | Approved 2026-12-05; not yet added |
+| `serde` 1.0.229 | JSON serialization for Phase 1 protocol | crates.io API: `MIT OR Apache-2.0` | Added to `scyllium-protocol` with `derive`, 2026-12-05 |
+| `serde_derive` 1.0.229 | Derive macros pulled in by `serde/derive` | crates.io API: `MIT OR Apache-2.0` | Added transitively, 2026-12-05 |
+| `serde_json` 1.0.154 | JSON test serialization for Phase 1 protocol | crates.io API: `MIT OR Apache-2.0` | Added as a dev-dependency; moves to runtime dependency in Phase 1b |
 
 Evidence collected with `npm view <package> license --json` on 2026-12-04, the
 linked repositories in `docs/architecture/phase-0-feasibility.md`, installed

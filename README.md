@@ -51,14 +51,15 @@ node prototypes/hydra/probe.mjs
 | `prototypes/frame-raster` | RGBA8 frame generation and CPU rasterization experiment | Implemented, tested, benchmarked |
 | `prototypes/kitty-graphics` | Kitty graphics encoder, capability heuristics, tmux wrapping, pipeline benchmark | Implemented, tested; direct visual checks passed; tmux deferred |
 | `prototypes/hydra` | Read-only Hydra execution environment probe | Implemented; execution tests pending |
+| `prototypes/hydra-harness` | Throwaway Chromium/Hydra and Strudel validation harnesses | Implemented; execution evidence recorded |
+| `crates/` | Phase 1 engine, protocol and transport crates | 1a complete; 1b–1d not started |
 | `docs/architecture` | Phase plan, feasibility report, decision records | Created |
 | `docs/licensing` | Third-party license findings | Created, not legal advice |
 | `scripts/phase0.sh` | Reusable Phase 0 validation script | Implemented |
 
-The `crates/`, `integrations/`, `tests/` and `examples/` directories from the
-proposed layout in `SPEC.md` §25 are intentionally absent. They will be created
-only when the corresponding responsibilities and interfaces are understood and
-the Phase 0 gate has been reviewed.
+The `integrations/`, `tests/` and `examples/` directories from the proposed
+layout in `SPEC.md` §25 remain intentionally absent. `crates/` contains only the
+Phase 1a foundation; it is extended as later phases are implemented.
 
 ## Implemented vs. planned
 
@@ -66,10 +67,12 @@ Implemented: prototype RGBA8 frames, CPU primitives and alpha blending;
 Kitty APC encoding with chunking, placement, deletion and a support query;
 environment-based terminal detection and tmux passthrough wrapping (tmux
 presentation deferred per ADR-0005); a dependency-free Hydra environment probe;
-automated tests and baselines.
+headless Hydra and Strudel validation harnesses; automated tests and baselines;
+the Phase 1a engine foundation with configuration, logging and lifecycle.
 
-Planned, not implemented: the Rust engine, JSON-RPC transport, lifecycle,
-timeline, event system, module/scene systems, compositor, presentation backend,
+Planned, not implemented: JSON-RPC method dispatch and socket integration
+(Phases 1b–1d), the timeline, event system, module/scene systems, compositor,
+presentation backend,
 Neovim plugin, Strudel adapter, Hydra worker, audio analysis and diagnostics.
 
 ## License

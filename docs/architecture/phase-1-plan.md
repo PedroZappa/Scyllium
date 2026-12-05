@@ -1,11 +1,9 @@
 # Phase 1 proposal — Core Runtime
 
-- **Status:** Proposed; gate accepted; prerequisites complete. Not started.
-  ADR-0006 and ADR-0007 are accepted, and the JSON dependencies are approved.
-  No `crates/` workspace exists yet.
+- **Status:** Phase 1a complete. Phases 1b–1d are not started.
 - **Source of truth:** `SPEC.md` §26 Phase 1 and its acceptance criteria.
-- **Constraint:** No code or `crates/` workspace is created until the gate is
-  accepted and the ADRs below are approved.
+- **Decisions:** ADR-0006 and ADR-0007 accepted; JSON dependencies approved and
+  added. No further dependency has been added.
 
 ## Objective
 
@@ -22,18 +20,27 @@ Strudel/Neovim.
 | `crates/scyllium-protocol/` | JSON-RPC 2.0 message types, validation, explicit error responses, protocol version and capability negotiation | Socket code, runtime operations, client-specific methods |
 | `crates/scyllium-transport/` | Unix socket listener/connection, framing, disconnection handling, backpressure policy | Message schema, runtime orchestration |
 
-This split follows the required separation in `AGENTS.md` §7 and §4.2. It is a
-proposal: an ADR must record the final crate boundaries before implementation.
+This split follows the required separation in `AGENTS.md` §7 and §4.2 and is
+recorded in ADR-0007.
 
 ## Phased implementation
 
-### 1a — Foundation
+### 1a — Foundation (complete)
 
-- Create the workspace and three crates with real, minimal responsibilities.
-- Engine starts in headless mode, applies configuration and logging, and shuts
-  down cleanly on signals or request.
-- Exit criterion: the engine starts and stops independently; tests do not need
-  a TTY.
+- Created `crates/scyllium-engine`, `crates/scyllium-protocol` and
+  `crates/scyllium-transport` with narrow, tested responsibilities.
+- Engine starts headlessly, applies environment configuration and log level,
+  reports diagnostics on stderr, and shuts down cleanly on a `shutdown` stdin
+  request, EOF, or `--check` mode. OS signal hooks are still deferred.
+- Protocol crate owns version/capability types and error codes; `serde_json` is
+  currently a dev-dependency used by serialization tests and becomes a runtime
+  dependency in Phase 1b when message parsing is implemented.
+- Transport crate owns bounded LF framing and owner-only Unix socket binding;
+  the engine does not bind a socket until Phase 1c.
+- Exit criterion verified: `crates/scyllium-engine/tests/headless.rs` starts and
+  stops the binary without a TTY in both check mode and request mode.
+  `cargo test --workspace`, clippy with `-D warnings` and `./scripts/phase0.sh`
+  pass.
 
 ### 1b — Protocol
 
