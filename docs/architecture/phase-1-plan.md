@@ -1,6 +1,6 @@
 # Phase 1 proposal — Core Runtime
 
-- **Status:** Phases 1a and 1b complete. Phases 1c–1d are not started.
+- **Status:** Phases 1a–1c complete. Phase 1d is not started.
 - **Source of truth:** `SPEC.md` §26 Phase 1 and its acceptance criteria.
 - **Decisions:** ADR-0006 and ADR-0007 accepted; JSON dependencies approved and
   added. No further dependency has been added.
@@ -58,14 +58,21 @@ recorded in ADR-0007.
   `cargo test --workspace`, clippy with `-D warnings` and `./scripts/phase0.sh`
   pass.
 
-### 1c — Transport
+### 1c — Transport (complete)
 
-- Implement a local Unix socket listener with constrained permissions.
-- Connect, send a status query and receive a response.
-- Handle disconnection and partial frames without panicking or leaking
-  resources.
-- Exit criterion: integration tests exercise connect, query, invalid message
-  and disconnect paths.
+- `SocketListener` binds a Unix socket with `0600` permissions and removes its
+  own path on drop, only if the path still points to the same socket inode.
+- `serve_connection` reads through `LineBuffer`, invokes a handler per complete
+  line, writes LF-terminated responses, and returns cleanly on peer
+  disconnection. Invalid lines return `TransportError` without panicking.
+- Integration tests in `scyllium-transport` cover partial lines, invalid lines,
+  immediate disconnect and socket cleanup. Tests in `scyllium-engine` combine
+  the transport with JSON-RPC dispatch to exercise a real connect/query and an
+  invalid-message response over a Unix socket.
+- Exit criterion verified: connect, query, invalid message and disconnect paths
+  are all covered. The engine binary itself does not bind a socket until 1d.
+  `cargo test --workspace`, clippy with `-D warnings` and `./scripts/phase0.sh`
+  pass.
 
 ### 1d — Runtime integration
 

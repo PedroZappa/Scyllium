@@ -4,7 +4,7 @@
 //! parse JSON-RPC or dispatch methods.
 
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub const MAX_LINE_BYTES: usize = 1024 * 1024;
 
@@ -81,6 +81,94 @@ pub fn bind_unix_socket(path: &Path) -> Result<std::os::unix::net::UnixListener,
     Ok(listener)
 }
 
+/// A bound Unix socket that removes its own path when dropped.
+#[cfg(unix)]
+#[derive(Debug)]
+pub struct SocketListener {
+    listener: std::os::unix::net::UnixListener,
+    path: PathBuf,
+    identity: Option<(u64, u64)>,
+}
+
+#[cfg(unix)]
+impl SocketListener {
+    pub fn bind(path: &Path) -> Result<Self, TransportError> {
+        use std::os::unix::fs::MetadataExt;
+
+        let listener = bind_unix_socket(path)?;
+        let metadata =
+            std::fs::metadata(path).map_err(|error| TransportError::Io(error.to_string()))?;
+        Ok(Self {
+            listener,
+            path: path.to_path_buf(),
+            identity: Some((metadata.dev(), metadata.ino())),
+        })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn accept(&self) -> Result<std::os::unix::net::UnixStream, TransportError> {
+        let (stream, _) = self
+            .listener
+            .accept()
+            .map_err(|error| TransportError::Io(error.to_string()))?;
+        Ok(stream)
+    }
+}
+
+#[cfg(unix)]
+impl Drop for SocketListener {
+    fn drop(&mut self) {
+        use std::os::unix::fs::MetadataExt;
+
+        let Some((device, inode)) = self.identity else {
+            return;
+        };
+        if let Ok(metadata) = std::fs::metadata(&self.path)
+            && metadata.dev() == device
+            && metadata.ino() == inode
+        {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
+/// Serves one connection until the peer disconnects or a line is invalid.
+///
+/// The handler receives one complete line and returns the bytes to write back;
+/// the transport appends the LF terminator. It never parses the payload.
+#[cfg(unix)]
+pub fn serve_connection<F>(
+    stream: &mut std::os::unix::net::UnixStream,
+    mut handler: F,
+) -> Result<(), TransportError>
+where
+    F: FnMut(&[u8]) -> Vec<u8>,
+{
+    use std::io::{Read, Write};
+
+    let mut buffer = LineBuffer::new();
+    let mut chunk = [0u8; 4096];
+    loop {
+        let read = stream
+            .read(&mut chunk)
+            .map_err(|error| TransportError::Io(error.to_string()))?;
+        if read == 0 {
+            return Ok(());
+        }
+        for line in buffer.push(&chunk[..read])? {
+            let response = handler(&line);
+            stream
+                .write_all(&response)
+                .and_then(|_| stream.write_all(b"\n"))
+                .and_then(|_| stream.flush())
+                .map_err(|error| TransportError::Io(error.to_string()))?;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,5 +219,81 @@ mod tests {
         let (server, _) = listener.accept().expect("accept");
         drop((client, server));
         std::fs::remove_file(&path).expect("remove socket");
+    }
+
+    #[cfg(unix)]
+    fn test_socket_path(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "scyllium-transport-{}-{name}.sock",
+            std::process::id()
+        ))
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn socket_serves_partial_lines_and_removes_its_path() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::net::Shutdown;
+        use std::os::unix::net::UnixStream;
+
+        let path = test_socket_path("partial-lines");
+        let listener = SocketListener::bind(&path).expect("bind");
+        let mut client = UnixStream::connect(listener.path()).expect("connect");
+        client.write_all(b"req").expect("write part");
+        client
+            .write_all(b"uest\nsecond\n")
+            .expect("write remainder");
+        client.shutdown(Shutdown::Write).expect("shutdown write");
+
+        let mut server = listener.accept().expect("accept");
+        serve_connection(&mut server, |line| line.to_vec()).expect("serve");
+
+        let mut reader = BufReader::new(&client);
+        let mut first = String::new();
+        reader.read_line(&mut first).expect("read first");
+        assert_eq!(first.trim_end(), "request");
+        let mut second = String::new();
+        reader.read_line(&mut second).expect("read second");
+        assert_eq!(second.trim_end(), "second");
+
+        drop(reader);
+        drop(client);
+        drop(server);
+        drop(listener);
+        assert!(!path.exists(), "socket path should be cleaned up");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn invalid_line_is_reported_without_panicking() {
+        use std::io::Write;
+        use std::net::Shutdown;
+        use std::os::unix::net::UnixStream;
+
+        let path = test_socket_path("invalid-line");
+        let listener = SocketListener::bind(&path).expect("bind");
+        let mut client = UnixStream::connect(listener.path()).expect("connect");
+        client.write_all(b"\n").expect("write empty line");
+        client.shutdown(Shutdown::Write).expect("shutdown write");
+
+        let mut server = listener.accept().expect("accept");
+        assert_eq!(
+            serve_connection(&mut server, |line| line.to_vec()),
+            Err(TransportError::EmptyLine)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn immediate_disconnect_is_handled_cleanly() {
+        use std::os::unix::net::UnixStream;
+
+        let path = test_socket_path("disconnect");
+        let listener = SocketListener::bind(&path).expect("bind");
+        let client = UnixStream::connect(listener.path()).expect("connect");
+        drop(client);
+
+        let mut server = listener.accept().expect("accept");
+        assert!(serve_connection(&mut server, |line| line.to_vec()).is_ok());
     }
 }
