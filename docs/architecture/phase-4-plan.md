@@ -1,6 +1,6 @@
 # Phase 4 proposal — Neovim integration
 
-- **Status:** Plan accepted 2026-12-06; 4a complete, 4b–4d not started.
+- **Status:** Plan accepted 2026-12-06; 4a–4b complete, 4c–4d not started.
 - **Source of truth:** `SPEC.md` §6.3, §16 and §26 Phase 4.
 - **Gate:** `docs/architecture/phase-3-gate-review.md` (Phase 3 accepted).
 - **Decisions:** ADR-0006 (JSON-RPC transport), ADR-0007 (crate boundaries),
@@ -49,16 +49,26 @@ the connection. No Rust file was changed in 4a, so this is a pre-existing
 environment-specific failure, not a 4a regression. It is not fixed here; it
 needs separate investigation.
 
-### 4b — Discovery, ownership and reconnection
+### 4b — Discovery, ownership and reconnection (complete)
 
-- The client supplies an explicit socket path when starting the engine, probes
-  an existing path before starting a new process, and records the PID only for
-  engines it spawned.
-- Stale sockets are detected by connection failure; the client does not delete
-  a socket it does not own. Only owned engines receive shutdown requests.
-- Bounded retry and backoff policy; repeated failures are reported.
-- Exit criterion: headless tests cover reuse, stale socket and owned-process
-  shutdown; a client disconnect does not stop a reused engine.
+- Added `integrations/neovim/lua/scyllium/process.lua`: probes a socket path,
+  reuses a live engine without owning it, or starts an engine with an explicit
+  `SCYLLIUM_SOCKET` path and records the PID only for spawned processes.
+- A stale socket is detected by a failed probe. It is not deleted; the client
+  selects a numbered alternative path instead. Only owned engines receive
+  `scyllium.shutdown`.
+- `Session:reconnect` retries connection with bounded exponential backoff and
+  reports exhausted attempts. An exited owned process fails explicitly and is
+  not restarted automatically.
+- Added `integrations/neovim/tests/process_spec.lua` and shared helpers in
+  `integrations/neovim/tests/support.lua`. `scripts/test-neovim.sh` now runs all
+  headless specs.
+- Exit criterion verified: `make check-neovim` passes 8 headless tests,
+  including reuse without ownership, stale-socket handling without deletion,
+  owned-process shutdown, reconnect success and bounded reconnect failure.
+  `luac -p` and `cargo clippy --workspace --all-targets -- -D warnings` are
+  clean. The pre-existing macOS `cargo test --workspace` failure noted in 4a
+  remains unchanged.
 
 ### 4c — Commands and diagnostics
 

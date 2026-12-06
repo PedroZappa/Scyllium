@@ -6,6 +6,8 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 cargo build --quiet -p scyllium-engine
-nvim --headless --clean \
-  --cmd "set runtimepath^=$repo_root/integrations/neovim" \
-  -l "$repo_root/integrations/neovim/tests/client_spec.lua"
+for spec in "$repo_root"/integrations/neovim/tests/*_spec.lua; do
+  nvim --headless --clean \
+    --cmd "set runtimepath^=$repo_root/integrations/neovim" \
+    -l "$spec"
+done
