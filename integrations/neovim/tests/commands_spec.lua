@@ -115,34 +115,60 @@ test("connect reconnects and stop refuses a shared engine", function(done)
   end)
 end)
 
-test("presentation commands report not implemented", function(done)
-  local controller = commands.new()
-  local actions = { "open", "close", "toggle" }
-  local index = 0
-
-  local function next_action()
-    index = index + 1
-    if index > #actions then
-      controller:execute("modules", {}, function(err)
-        support.guard(done, nil, function()
-          assert(err ~= nil, "expected an unsupported command error")
-          assert(err.code == "unsupported_command", "unexpected code: " .. tostring(err.code))
-          done()
-        end)
-      end)
-      return
+test("presentation commands control the terminal surface", function(done)
+  local controller = commands.new({ layout = "split", width = 50, height = 8 })
+  local function cleanup()
+    if controller.terminal:is_open() then
+      controller.terminal:close(function() end)
     end
-
-    controller:execute(actions[index], {}, function(err)
-      support.guard(done, nil, function()
-        assert(err ~= nil, "expected a not_implemented error for " .. actions[index])
-        assert(err.code == "not_implemented", "unexpected code: " .. tostring(err.code))
-        next_action()
-      end)
-    end)
   end
 
-  next_action()
+  controller:execute("open", {}, function(err)
+    support.guard(done, cleanup, function()
+      assert(err == nil, "open failed: " .. tostring(err and err.message))
+      local info = controller:diagnostics().terminal
+      assert(info.open, "terminal surface did not open")
+      assert(vim.api.nvim_win_is_valid(info.window), "terminal window is invalid")
+
+      controller:execute("resize", { width = 60, height = 10 }, function(resize_err)
+        support.guard(done, cleanup, function()
+          assert(resize_err == nil, "resize failed: " .. tostring(resize_err and resize_err.message))
+          info = controller:diagnostics().terminal
+          assert(info.width == 60, "resize width was not recorded")
+          assert(info.height == 10, "resize height was not recorded")
+
+          controller:execute("close", {}, function(close_err)
+            support.guard(done, cleanup, function()
+              assert(close_err == nil, "close failed: " .. tostring(close_err and close_err.message))
+              assert(not controller.terminal:is_open(), "terminal surface did not close")
+
+              controller:execute("toggle", {}, function(toggle_err)
+                support.guard(done, cleanup, function()
+                  assert(toggle_err == nil, "toggle failed: " .. tostring(toggle_err and toggle_err.message))
+                  assert(controller.terminal:is_open(), "toggle did not open the surface")
+                  controller:execute("toggle", {}, function(second_err)
+                    support.guard(done, cleanup, function()
+                      assert(second_err == nil, "second toggle failed")
+                      assert(not controller.terminal:is_open(), "toggle did not close the surface")
+
+                      controller:execute("modules", {}, function(unsupported_err)
+                        support.guard(done, cleanup, function()
+                          assert(unsupported_err ~= nil, "expected an unsupported command error")
+                          assert(unsupported_err.code == "unsupported_command", "unexpected code")
+                          cleanup()
+                          done()
+                        end)
+                      end)
+                    end)
+                  end)
+                end)
+              end)
+            end)
+          end)
+        end)
+      end)
+    end)
+  end)
 end)
 
 test("plugin registers the user command and a status keymap", function(done)
@@ -151,6 +177,7 @@ test("plugin registers the user command and a status keymap", function(done)
     local user_commands = vim.api.nvim_get_commands({})
     assert(user_commands.Scyllium ~= nil, "Scyllium user command was not registered")
     assert(vim.fn.maparg("<leader>cs", "n") ~= "", "status keymap was not registered")
+    assert(vim.fn.maparg("<leader>ct", "n") ~= "", "toggle keymap was not registered")
     done()
   end)
 end)

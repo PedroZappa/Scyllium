@@ -8,6 +8,9 @@ local commands = require("scyllium.commands")
 local controller = commands.new({
   engine_bin = vim.g.scyllium_engine_bin,
   socket_path = vim.g.scyllium_socket,
+  layout = vim.g.scyllium_layout,
+  width = vim.g.scyllium_width,
+  height = vim.g.scyllium_height,
 })
 
 local function execute(arg)
@@ -32,3 +35,4 @@ end, {
 })
 
 vim.keymap.set("n", "<leader>cs", "<cmd>Scyllium status<CR>", { desc = "Scyllium status" })
+vim.keymap.set("n", "<leader>ct", "<cmd>Scyllium toggle<CR>", { desc = "Toggle Scyllium terminal" })

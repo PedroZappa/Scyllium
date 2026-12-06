@@ -7,11 +7,11 @@ computations into continuously evolving visual output. Strudel is the first
 integration target, not the architectural foundation. The engine must run
 without an editor, without Strudel and without a terminal presentation backend.
 
-**Current status: Phases 0–3 complete; Phase 4a–4c complete, 4d planned.** The
-engine, protocol, transport, timeline, CPU renderer and Kitty presentation
-backend exist; the Neovim protocol, process and command client is implemented
-and headless-tested. Terminal layouts and the frame pipeline do not exist yet.
-See
+**Current status: Phases 0–3 complete; Phase 4 implemented, operator visual
+check pending.** The engine, protocol, transport, timeline, CPU renderer and
+Kitty presentation backend exist; the Neovim client now has protocol, process,
+command and text-only terminal surface support. The frame pipeline does not
+exist yet. See
 [`SPEC.md`](SPEC.md) for the full product
 specification, [`AGENTS.md`](AGENTS.md) for engineering rules,
 [`docs/architecture/phase-3-gate-review.md`](docs/architecture/phase-3-gate-review.md)
@@ -56,10 +56,15 @@ Inside Neovim, with `integrations/neovim` on `runtimepath`:
 :Scyllium start   " reuse or start an engine
 :Scyllium status  " report state, ownership and socket path
 :Scyllium stop    " stop only an engine started by this client
+:Scyllium open    " open a text-only split or floating terminal surface
+:Scyllium resize  " resize the surface
+:Scyllium toggle  " toggle the surface; <leader>ct is bound to toggle
 ```
 
-`open`, `close` and `toggle` are registered but report `not_implemented` until
-Phase 4d.
+Set `g:scyllium_layout`, `g:scyllium_width` and `g:scyllium_height` before the
+plugin loads to choose the surface geometry. See
+[`docs/development/neovim-terminal-check.md`](docs/development/neovim-terminal-check.md)
+for the operator visual check.
 
 ## Repository map
 
@@ -70,7 +75,7 @@ Phase 4d.
 | `prototypes/hydra` | Read-only Hydra execution environment probe | Implemented; execution evidence recorded in `hydra-harness` |
 | `prototypes/hydra-harness` | Throwaway Chromium/Hydra and Strudel validation harnesses | Implemented; execution evidence recorded |
 | `crates/` | Engine, protocol, transport, timeline, render and presentation crates | Phases 1–3 complete |
-| `integrations/neovim/` | Lua protocol/process/command client and headless tests | Phase 4a–4c complete |
+| `integrations/neovim/` | Lua client with protocol, process, commands and terminal surface | Phase 4 implemented; operator check pending |
 | `docs/architecture` | Phase plan, feasibility report, decision records | Created |
 | `docs/licensing` | Third-party license findings | Created, not legal advice |
 | `scripts/phase0.sh` | Reusable Phase 0 validation script | Implemented |
@@ -92,12 +97,12 @@ the Phase 1 engine foundation with configuration, logging, lifecycle,
 JSON-RPC request validation, capability/status/shutdown dispatch, a bounded
 Unix socket control endpoint, a deterministic timeline/event bus, and a CPU
 Frame Provider with a Kitty presentation backend used directly rather than
-wired into the engine; the Phase 4a–4c Lua protocol, process and command client
-with the `:Scyllium` user command and headless Neovim tests.
+wired into the engine; the Phase 4 Lua client with the `:Scyllium` command,
+text-only terminal surfaces and headless Neovim tests.
 
-Planned, not implemented: Phase 4d terminal layouts; engine integration of the
-renderer/backend and frame delivery; module and scene systems; the Strudel
-adapter, Hydra worker and audio analysis; full diagnostics and telemetry.
+Planned, not implemented: engine integration of the renderer/backend and frame
+delivery; module and scene systems; the Strudel adapter, Hydra worker and audio
+analysis; full diagnostics and telemetry.
 
 ## License
 

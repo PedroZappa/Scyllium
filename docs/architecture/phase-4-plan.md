@@ -1,6 +1,7 @@
 # Phase 4 proposal — Neovim integration
 
-- **Status:** Plan accepted 2026-12-06; 4a–4c complete, 4d not started.
+- **Status:** Plan accepted 2026-12-06; 4a–4d implemented. Operator visual
+  verification for 4d is pending.
 - **Source of truth:** `SPEC.md` §6.3, §16 and §26 Phase 4.
 - **Gate:** `docs/architecture/phase-3-gate-review.md` (Phase 3 accepted).
 - **Decisions:** ADR-0006 (JSON-RPC transport), ADR-0007 (crate boundaries),
@@ -93,12 +94,21 @@ needs separate investigation.
   not performed; the headless test verifies the notification payload and
   level.
 
-### 4d — Terminal surface
+### 4d — Terminal surface (implemented)
 
-- Open, close and resize split and floating terminal surfaces. The surface is
-  text-only status/diagnostics in Phase 4 (ADR-0010).
-- Exit criterion: headless tests cover buffer lifecycle and resize calls;
-  operator check confirms open/close and resize in split and floating layouts.
+- Added `integrations/neovim/lua/scyllium/terminal.lua`: split and floating
+  terminal buffers with open, close, toggle, resize, plain-text writes, focus
+  restoration and diagnostics. Text is sanitized so control characters cannot
+  be injected into the terminal; no graphics escapes are emitted (ADR-0010).
+- Commands `open`, `close`, `toggle` and `resize` now drive the surface. The
+  plugin reads `g:scyllium_layout`, `g:scyllium_width` and `g:scyllium_height`
+  at load time and maps `<leader>ct` to toggle.
+- Headless tests cover buffer/window lifecycle, split and floating geometry,
+  resize, focus restoration, sanitized text, invalid layouts and command
+  integration. `make check-neovim` passes 19 tests; `luac -p` and
+  `cargo clippy --workspace --all-targets -- -D warnings` are clean.
+- Operator check is still required: the agent cannot observe rendered windows.
+  The procedure is in `docs/development/neovim-terminal-check.md`.
 
 ## Phase 4 acceptance criteria (from `SPEC.md`)
 
@@ -108,10 +118,12 @@ needs separate investigation.
 - Presentation can be opened and closed.
 - The runtime remains independently usable.
 
-Verification: headless Neovim tests for 4a–4c, an operator check for 4d, and
-`cargo clippy --workspace --all-targets -- -D warnings`. `cargo test --workspace`
-does not currently pass on macOS; see the known issue in the 4a section. No
-graphics assertion is made because Phase 4 emits no frames.
+Verification: headless Neovim tests for 4a–4d and
+`cargo clippy --workspace --all-targets -- -D warnings`. The 4d operator check
+in `docs/development/neovim-terminal-check.md` is pending; Phase 4 is not
+marked fully accepted until it is completed. `cargo test --workspace` does not
+currently pass on macOS; see the known issue in the 4a section. No graphics
+assertion is made because Phase 4 emits no frames.
 
 ## Explicitly out of scope
 

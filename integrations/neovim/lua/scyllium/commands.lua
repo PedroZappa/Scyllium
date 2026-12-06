@@ -6,6 +6,7 @@
 local M = {}
 
 local process = require("scyllium.process")
+local terminal = require("scyllium.terminal")
 
 M.AVAILABLE = {
   "start",
@@ -15,6 +16,7 @@ M.AVAILABLE = {
   "open",
   "close",
   "toggle",
+  "resize",
 }
 
 local Controller = {}
@@ -35,6 +37,7 @@ function M.new(config)
     config = config or {},
     session = nil,
     last_error = nil,
+    terminal = (config and config.terminal) or terminal.new(config),
   }, Controller)
 end
 
@@ -176,11 +179,22 @@ function Controller:execute(action, opts, callback)
       return function()
         self:_status(finish)
       end
-    elseif name == "open" or name == "close" or name == "toggle" then
+    elseif name == "open" or name == "close" or name == "toggle" or name == "resize" then
       return function()
-        finish(error_of("not_implemented", "terminal surface is implemented in Phase 4d", {
-          action = name,
-        }))
+        local surface_opts = {
+          layout = cfg.layout,
+          width = cfg.width,
+          height = cfg.height,
+        }
+        if name == "open" then
+          self.terminal:open(surface_opts, finish)
+        elseif name == "close" then
+          self.terminal:close(finish)
+        elseif name == "resize" then
+          self.terminal:resize(surface_opts, finish)
+        else
+          self.terminal:toggle(surface_opts, finish)
+        end
       end
     end
     return nil
@@ -206,6 +220,7 @@ function Controller:diagnostics()
     connected = self.session ~= nil,
     owned = self.session and self.session.owned or false,
     socket_path = self.session and self.session.socket_path or nil,
+    terminal = self.terminal:diagnostics(),
     last_error = self.last_error,
   }
 end
