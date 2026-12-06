@@ -1,6 +1,6 @@
 # Phase 4 proposal — Neovim integration
 
-- **Status:** Plan accepted 2026-12-06; 4a–4b complete, 4c–4d not started.
+- **Status:** Plan accepted 2026-12-06; 4a–4c complete, 4d not started.
 - **Source of truth:** `SPEC.md` §6.3, §16 and §26 Phase 4.
 - **Gate:** `docs/architecture/phase-3-gate-review.md` (Phase 3 accepted).
 - **Decisions:** ADR-0006 (JSON-RPC transport), ADR-0007 (crate boundaries),
@@ -16,9 +16,10 @@ The client performs no rendering and emits no graphics escapes in this phase.
 
 | Path | Responsibility | Must not contain |
 |---|---|---|
-| `integrations/neovim/plugin/scyllium.lua` | Plugin entry point and user commands | Rendering, protocol parsing |
+| `integrations/neovim/plugin/scyllium.lua` | Plugin entry point, user command and keymap | Rendering, protocol parsing |
 | `integrations/neovim/lua/scyllium/client.lua` | JSON-RPC v1 requests, responses and timeouts | Socket framing implementation, runtime state |
 | `integrations/neovim/lua/scyllium/process.lua` | Engine start, discovery, ownership, reconnection | Rendering, frame handling |
+| `integrations/neovim/lua/scyllium/commands.lua` | Command dispatch, session state and diagnostics | Rendering, terminal layout |
 | `integrations/neovim/lua/scyllium/terminal.lua` | Split/floating terminal surface, resize, open/close | Kitty encoding, rendering |
 | `integrations/neovim/tests/` | Headless NeoVim tests using `vim.uv` and the real engine | External test frameworks |
 
@@ -70,15 +71,27 @@ needs separate investigation.
   clean. The pre-existing macOS `cargo test --workspace` failure noted in 4a
   remains unchanged.
 
-### 4c — Commands and diagnostics
+### 4c — Commands and diagnostics (complete)
 
-- Provisional commands: `:Scyllium start`, `connect`, `stop`, `status`, `open`,
-  `close`, `toggle`. Keymaps follow normal Neovim conventions.
-- Commands for modules, scenes or other planned capabilities are not added
-  until those protocol methods exist.
-- Exit criterion: headless tests exercise each implemented command and verify
-  that unsupported actions produce explicit errors; operator check confirms
-  status and error text are visible.
+- Added `integrations/neovim/lua/scyllium/commands.lua` with an isolated
+  controller that owns the current session, records the last error and exposes
+  diagnostics. `start` acquires an engine, `connect` reconnects an active
+  session (or acquires one), `stop` shuts down only an owned engine, and
+  `status` reports state, protocol version, ownership and socket path.
+- `open`, `close` and `toggle` are registered but report `not_implemented`
+  until Phase 4d provides the terminal surface. Unknown actions such as
+  `modules` report `unsupported_command` instead of implying support.
+- Added `integrations/neovim/plugin/scyllium.lua`: `:Scyllium [action]` with
+  completion, a `<leader>cs` status keymap, and `vim.notify` reporting for
+  both success and error paths.
+- Exit criterion verified by headless tests for status without a session,
+  owned start/status/stop, reconnect and refused stop of a shared engine,
+  explicit `not_implemented`/`unsupported_command` errors, command/keymap
+  registration and `vim.notify` error reporting. `make check-neovim` passes 14
+  tests; `luac -p` and `cargo clippy --workspace --all-targets -- -D warnings`
+  are clean. An interactive operator check of the rendered notification was
+  not performed; the headless test verifies the notification payload and
+  level.
 
 ### 4d — Terminal surface
 
