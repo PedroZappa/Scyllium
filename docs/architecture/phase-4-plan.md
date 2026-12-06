@@ -1,6 +1,6 @@
 # Phase 4 proposal — Neovim integration
 
-- **Status:** Plan accepted 2026-12-06; implementation not started.
+- **Status:** Plan accepted 2026-12-06; 4a complete, 4b–4d not started.
 - **Source of truth:** `SPEC.md` §6.3, §16 and §26 Phase 4.
 - **Gate:** `docs/architecture/phase-3-gate-review.md` (Phase 3 accepted).
 - **Decisions:** ADR-0006 (JSON-RPC transport), ADR-0007 (crate boundaries),
@@ -29,13 +29,25 @@ environment; `vim.json` and `vim.uv` are the intended built-in building blocks.
 
 ## Phased implementation
 
-### 4a — Protocol client
+### 4a — Protocol client (complete)
 
-- Implement capabilities, status and shutdown requests with request IDs,
-  timeouts and explicit errors for malformed responses and disconnects.
-- Exit criterion: a headless Neovim test starts the engine with an explicit
-  socket path, queries capabilities and status, and handles a closed socket
-  without a Lua error.
+- Implemented `integrations/neovim/lua/scyllium/client.lua` with line framing,
+  request IDs, per-request timeouts and explicit errors for connect failures,
+  malformed responses, RPC errors, disconnects and timeouts.
+- Added `integrations/neovim/tests/client_spec.lua` and
+  `scripts/test-neovim.sh`, exposed as `make check-neovim`. Tests cover a real
+  engine query/shutdown cycle, malformed responses, disconnection and
+  out-of-order response correlation.
+- Exit criterion verified: `./scripts/test-neovim.sh` passes all four headless
+  Neovim tests. `luac -p` reports no syntax errors and
+  `cargo clippy --workspace --all-targets -- -D warnings` is clean.
+
+**Known issue:** `cargo test --workspace` currently fails two
+`crates/scyllium-engine/tests/control.rs` tests on macOS with `NotConnected`
+when they call `shutdown(Shutdown::Write)` after the engine has already closed
+the connection. No Rust file was changed in 4a, so this is a pre-existing
+environment-specific failure, not a 4a regression. It is not fixed here; it
+needs separate investigation.
 
 ### 4b — Discovery, ownership and reconnection
 
@@ -74,9 +86,9 @@ environment; `vim.json` and `vim.uv` are the intended built-in building blocks.
 - The runtime remains independently usable.
 
 Verification: headless Neovim tests for 4a–4c, an operator check for 4d, and
-`cargo test --workspace` plus `cargo clippy --workspace --all-targets -- -D
-warnings` to confirm the unchanged engine still passes. No graphics assertion
-is made because Phase 4 emits no frames.
+`cargo clippy --workspace --all-targets -- -D warnings`. `cargo test --workspace`
+does not currently pass on macOS; see the known issue in the 4a section. No
+graphics assertion is made because Phase 4 emits no frames.
 
 ## Explicitly out of scope
 

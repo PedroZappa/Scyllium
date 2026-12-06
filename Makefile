@@ -1,8 +1,9 @@
-.PHONY: help check fmt fmt-check lint bench bench-pipeline bench-presentation probe-hydra probe-hydra-capture probe-strudel phase0 clean
+.PHONY: help check check-neovim fmt fmt-check lint bench bench-pipeline bench-presentation probe-hydra probe-hydra-capture probe-strudel phase0 clean
 
 help:
 	@printf 'Targets:\n'
 	@printf '  check        Run all workspace unit tests\n'
+	@printf '  check-neovim Run headless Neovim client tests\n'
 	@printf '  fmt          Format Rust sources\n'
 	@printf '  fmt-check    Verify Rust formatting\n'
 	@printf '  lint         Run clippy with warnings denied\n'
@@ -17,6 +18,9 @@ help:
 
 check:
 	cargo test --workspace
+
+check-neovim:
+	./scripts/test-neovim.sh
 
 fmt:
 	cargo fmt --all

@@ -7,10 +7,11 @@ computations into continuously evolving visual output. Strudel is the first
 integration target, not the architectural foundation. The engine must run
 without an editor, without Strudel and without a terminal presentation backend.
 
-**Current status: Phases 0–3 complete; Phase 4 plan accepted, implementation
-not started.** The engine, protocol, transport, timeline, CPU renderer and Kitty
-presentation backend exist and are tested; no editor integration or frame
-pipeline exists yet. See [`SPEC.md`](SPEC.md) for the full product
+**Current status: Phases 0–3 complete; Phase 4a complete, 4b–4d planned.** The
+engine, protocol, transport, timeline, CPU renderer and Kitty presentation
+backend exist; the Neovim protocol client is implemented and headless-tested.
+Editor commands, terminal layouts and the frame pipeline do not exist yet. See
+[`SPEC.md`](SPEC.md) for the full product
 specification, [`AGENTS.md`](AGENTS.md) for engineering rules,
 [`docs/architecture/phase-3-gate-review.md`](docs/architecture/phase-3-gate-review.md)
 for the accepted gate and
@@ -22,6 +23,7 @@ next phase.
 ```sh
 make help          # list available targets
 make check         # run all prototype unit tests
+make check-neovim  # run headless Neovim client tests
 make phase0        # format check, tests, lint, benchmarks, local probes
 make bench         # write CPU frame baseline to target/phase0-baseline.json
 make bench-pipeline  # write generation/encoding/write baseline to target/phase0-pipeline-baseline.json
@@ -56,14 +58,16 @@ node prototypes/hydra/probe.mjs
 | `prototypes/hydra` | Read-only Hydra execution environment probe | Implemented; execution evidence recorded in `hydra-harness` |
 | `prototypes/hydra-harness` | Throwaway Chromium/Hydra and Strudel validation harnesses | Implemented; execution evidence recorded |
 | `crates/` | Engine, protocol, transport, timeline, render and presentation crates | Phases 1–3 complete |
+| `integrations/neovim/` | Lua protocol client and headless tests | Phase 4a complete |
 | `docs/architecture` | Phase plan, feasibility report, decision records | Created |
 | `docs/licensing` | Third-party license findings | Created, not legal advice |
 | `scripts/phase0.sh` | Reusable Phase 0 validation script | Implemented |
 
-The `integrations/`, `tests/` and `examples/` directories from the proposed
-layout in `SPEC.md` §25 remain intentionally absent until Phase 4. `crates/`
-contains the Phase 1–3 engine, protocol, transport, timeline, render and
-presentation implementations; ADR-0010 keeps frame integration out of Phase 4.
+`integrations/neovim/` contains the Phase 4a protocol client; the remaining
+`tests/` and `examples/` directories from the proposed layout in `SPEC.md` §25
+remain intentionally absent. `crates/` contains the Phase 1–3 engine, protocol,
+transport, timeline, render and presentation implementations; ADR-0010 keeps
+frame integration out of Phase 4.
 
 ## Implemented vs. planned
 
@@ -76,12 +80,13 @@ the Phase 1 engine foundation with configuration, logging, lifecycle,
 JSON-RPC request validation, capability/status/shutdown dispatch, a bounded
 Unix socket control endpoint, a deterministic timeline/event bus, and a CPU
 Frame Provider with a Kitty presentation backend used directly rather than
-wired into the engine.
+wired into the engine; the Phase 4a Lua protocol client with headless Neovim
+tests.
 
-Planned, not implemented: the Phase 4 control-only Neovim client; engine
-integration of the renderer/backend and frame delivery; module and scene
-systems; the Strudel adapter, Hydra worker and audio analysis; full
-diagnostics and telemetry.
+Planned, not implemented: Phase 4b–4d (discovery/ownership, commands and
+terminal layouts); engine integration of the renderer/backend and frame
+delivery; module and scene systems; the Strudel adapter, Hydra worker and audio
+analysis; full diagnostics and telemetry.
 
 ## License
 
