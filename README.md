@@ -7,12 +7,15 @@ computations into continuously evolving visual output. Strudel is the first
 integration target, not the architectural foundation. The engine must run
 without an editor, without Strudel and without a terminal presentation backend.
 
-**Current status: Phase 0 — Technical Feasibility (scaffold).**
-No runtime engine, protocol server, module system or integration exists yet.
-See [`SPEC.md`](SPEC.md) for the full product specification,
-[`AGENTS.md`](AGENTS.md) for engineering rules, and
-[`docs/architecture/phase-0-feasibility.md`](docs/architecture/phase-0-feasibility.md)
-for the current findings.
+**Current status: Phases 0–3 complete; Phase 4 plan accepted, implementation
+not started.** The engine, protocol, transport, timeline, CPU renderer and Kitty
+presentation backend exist and are tested; no editor integration or frame
+pipeline exists yet. See [`SPEC.md`](SPEC.md) for the full product
+specification, [`AGENTS.md`](AGENTS.md) for engineering rules,
+[`docs/architecture/phase-3-gate-review.md`](docs/architecture/phase-3-gate-review.md)
+for the accepted gate and
+[`docs/architecture/phase-4-plan.md`](docs/architecture/phase-4-plan.md) for the
+next phase.
 
 ## Quick start
 
@@ -50,7 +53,7 @@ node prototypes/hydra/probe.mjs
 |---|---|---|
 | `prototypes/frame-raster` | RGBA8 frame generation and CPU rasterization experiment | Implemented, tested, benchmarked |
 | `prototypes/kitty-graphics` | Kitty graphics encoder, capability heuristics, tmux wrapping, pipeline benchmark | Implemented, tested; direct visual checks passed; tmux deferred |
-| `prototypes/hydra` | Read-only Hydra execution environment probe | Implemented; execution tests pending |
+| `prototypes/hydra` | Read-only Hydra execution environment probe | Implemented; execution evidence recorded in `hydra-harness` |
 | `prototypes/hydra-harness` | Throwaway Chromium/Hydra and Strudel validation harnesses | Implemented; execution evidence recorded |
 | `crates/` | Engine, protocol, transport, timeline, render and presentation crates | Phases 1–3 complete |
 | `docs/architecture` | Phase plan, feasibility report, decision records | Created |
@@ -58,8 +61,9 @@ node prototypes/hydra/probe.mjs
 | `scripts/phase0.sh` | Reusable Phase 0 validation script | Implemented |
 
 The `integrations/`, `tests/` and `examples/` directories from the proposed
-layout in `SPEC.md` §25 remain intentionally absent. `crates/` contains only the
-Phase 1a foundation; it is extended as later phases are implemented.
+layout in `SPEC.md` §25 remain intentionally absent until Phase 4. `crates/`
+contains the Phase 1–3 engine, protocol, transport, timeline, render and
+presentation implementations; ADR-0010 keeps frame integration out of Phase 4.
 
 ## Implemented vs. planned
 
@@ -71,11 +75,13 @@ headless Hydra and Strudel validation harnesses; automated tests and baselines;
 the Phase 1 engine foundation with configuration, logging, lifecycle,
 JSON-RPC request validation, capability/status/shutdown dispatch, a bounded
 Unix socket control endpoint, a deterministic timeline/event bus, and a CPU
-Frame Provider with a Kitty presentation backend.
+Frame Provider with a Kitty presentation backend used directly rather than
+wired into the engine.
 
-Planned, not implemented: engine integration of the renderer/backend, module/scene systems, compositor,
-presentation backend,
-Neovim plugin, Strudel adapter, Hydra worker, audio analysis and diagnostics.
+Planned, not implemented: the Phase 4 control-only Neovim client; engine
+integration of the renderer/backend and frame delivery; module and scene
+systems; the Strudel adapter, Hydra worker and audio analysis; full
+diagnostics and telemetry.
 
 ## License
 

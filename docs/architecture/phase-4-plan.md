@@ -1,0 +1,101 @@
+# Phase 4 proposal — Neovim integration
+
+- **Status:** Plan accepted 2026-12-06; implementation not started.
+- **Source of truth:** `SPEC.md` §6.3, §16 and §26 Phase 4.
+- **Gate:** `docs/architecture/phase-3-gate-review.md` (Phase 3 accepted).
+- **Decisions:** ADR-0006 (JSON-RPC transport), ADR-0007 (crate boundaries),
+  ADR-0010 (control-only client ownership).
+
+## Objective
+
+Provide a lightweight Neovim client that can start or reuse the engine, control
+it over the existing protocol v1 Unix socket, and manage a terminal surface.
+The client performs no rendering and emits no graphics escapes in this phase.
+
+## Proposed layout
+
+| Path | Responsibility | Must not contain |
+|---|---|---|
+| `integrations/neovim/plugin/scyllium.lua` | Plugin entry point and user commands | Rendering, protocol parsing |
+| `integrations/neovim/lua/scyllium/client.lua` | JSON-RPC v1 requests, responses and timeouts | Socket framing implementation, runtime state |
+| `integrations/neovim/lua/scyllium/process.lua` | Engine start, discovery, ownership, reconnection | Rendering, frame handling |
+| `integrations/neovim/lua/scyllium/terminal.lua` | Split/floating terminal surface, resize, open/close | Kitty encoding, rendering |
+| `integrations/neovim/tests/` | Headless NeoVim tests using `vim.uv` and the real engine | External test frameworks |
+
+The split creates no empty placeholder modules: each file is added only when
+its responsibility is implemented. No external Lua or Rust dependency is
+approved for this phase. Neovim 0.12.7 is available in the development
+environment; `vim.json` and `vim.uv` are the intended built-in building blocks.
+
+## Phased implementation
+
+### 4a — Protocol client
+
+- Implement capabilities, status and shutdown requests with request IDs,
+  timeouts and explicit errors for malformed responses and disconnects.
+- Exit criterion: a headless Neovim test starts the engine with an explicit
+  socket path, queries capabilities and status, and handles a closed socket
+  without a Lua error.
+
+### 4b — Discovery, ownership and reconnection
+
+- The client supplies an explicit socket path when starting the engine, probes
+  an existing path before starting a new process, and records the PID only for
+  engines it spawned.
+- Stale sockets are detected by connection failure; the client does not delete
+  a socket it does not own. Only owned engines receive shutdown requests.
+- Bounded retry and backoff policy; repeated failures are reported.
+- Exit criterion: headless tests cover reuse, stale socket and owned-process
+  shutdown; a client disconnect does not stop a reused engine.
+
+### 4c — Commands and diagnostics
+
+- Provisional commands: `:Scyllium start`, `connect`, `stop`, `status`, `open`,
+  `close`, `toggle`. Keymaps follow normal Neovim conventions.
+- Commands for modules, scenes or other planned capabilities are not added
+  until those protocol methods exist.
+- Exit criterion: headless tests exercise each implemented command and verify
+  that unsupported actions produce explicit errors; operator check confirms
+  status and error text are visible.
+
+### 4d — Terminal surface
+
+- Open, close and resize split and floating terminal surfaces. The surface is
+  text-only status/diagnostics in Phase 4 (ADR-0010).
+- Exit criterion: headless tests cover buffer lifecycle and resize calls;
+  operator check confirms open/close and resize in split and floating layouts.
+
+## Phase 4 acceptance criteria (from `SPEC.md`)
+
+- Neovim can start and connect to Scyllium.
+- Existing instances can be reused.
+- Disconnects do not crash Neovim.
+- Presentation can be opened and closed.
+- The runtime remains independently usable.
+
+Verification: headless Neovim tests for 4a–4c, an operator check for 4d, and
+`cargo test --workspace` plus `cargo clippy --workspace --all-targets -- -D
+warnings` to confirm the unchanged engine still passes. No graphics assertion
+is made because Phase 4 emits no frames.
+
+## Explicitly out of scope
+
+Engine integration of `scyllium-render`/`scyllium-presentation`, frame delivery,
+Kitty escapes, PTY capability queries, module and scene systems, Strudel and
+Hydra integrations, audio analysis, binary frame/audio transport, tmux,
+Windows, project licensing and publishing.
+
+## Decisions required before a later phase
+
+1. An ADR for frame production, delivery and terminal output ownership before
+   any native visuals are wired into the Neovim surface.
+2. A protocol change with explicit versioning if visual presentation requires
+   new methods.
+
+## Risks and unresolved questions
+
+- Socket discovery depends on an explicit path; the engine's default
+  PID-derived path cannot be reused by an independent client.
+- Shared ownership semantics need testing against a live engine, not only a
+  mock.
+- Terminal behaviour cannot be observed by the agent; 4d requires an operator.
